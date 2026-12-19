@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motorbits-pitwall · maqueta del panel</title>
+<script>
+  /* Aplica el tema antes de pintar, para que no parpadee. */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('pitwall-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* =====================================================================
+   Tokens
+   ===================================================================== */
+:root {
+  /* Único color de acento. Cambia este valor y todo el panel lo sigue. */
+  --accent: #e8361f;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Colores: light-dark(claro, oscuro). El tema lo fija color-scheme. */
+  color-scheme: light dark;
+  --bg:        light-dark(#ffffff, #000000);
+  --bg-alt:    light-dark(#f5f5f7, #0b0b0d);
+  --card:      light-dark(#ffffff, #141416);
+  --card-line: light-dark(transparent, #26262a);
+  --ink:       light-dark(#1d1d1f, #f5f5f7);
+  --ink-2:     light-dark(#6e6e73, #a1a1a6);
+  --line:      light-dark(#d2d2d7, #2c2c30);
+  --grid:      light-dark(#e8e8ed, #1c1c20);
+  --track:     light-dark(#e8e8ed, #232327);
+  --seg:       light-dark(#1d1d1f, #36363b);   /* tramo «siguiendo la línea» */
+  --seg-ink:   light-dark(#f5f5f7, #ececf0);   /* texto dentro del tramo */
+  --seg-2:     light-dark(#aeaeb2, #5f5f65);   /* barra secundaria (Ajuste del PD) */
+  --knob:      light-dark(#ffffff, #3d3d42);   /* opción activa del interruptor */
+  --topbar:    light-dark(rgb(255 255 255 / .82), rgb(0 0 0 / .78));
+
+  /* Variantes del acento, derivadas: no hace falta tocarlas. */
+  --accent-ink:  light-dark(color-mix(in oklab, var(--accent) 80%, #000), color-mix(in oklab, var(--accent) 72%, #fff));
+  --accent-soft: light-dark(color-mix(in oklab, var(--accent) 40%, #fff), color-mix(in oklab, var(--accent) 72%, #000));
+  --accent-wash: color-mix(in oklab, var(--accent) 7%, transparent);
+
+  --radius: 18px;
+  --radius-s: 12px;
+  --wrap: 1320px;
+  --gut: clamp(16px, 4vw, 40px);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; --radius: 8px; --radius-s: 6px; }
+
+/* =====================================================================
+   Base
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.47 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+h1, h2, h3, p, dl, dd, figure, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: 4px; }
+
+.wrap { width: min(var(--wrap), 100% - 2 * var(--gut)); margin-inline: auto; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.lbl { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+:root[data-theme="dark"] .lbl { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Titulares en dos tonos, a lo Apple Store */
+.duo {
+  font-size: clamp(30px, 4.2vw, 50px);
+  line-height: 1.08;
+  letter-spacing: -.022em;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+.duo b { color: var(--ink); font-weight: inherit; }
+
+.sec { padding-block: clamp(72px, 10vw, 136px); }
+.band { background: var(--bg-alt); }
+.sec-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 16px 48px; margin-bottom: clamp(28px, 4vw, 52px);
+}
+.sec-head .duo { max-width: 21em; flex: 1 1 520px; font-size: clamp(28px, 3.6vw, 44px); }
+.sec-meta { font-size: 13px; color: var(--ink-2); }
+.sec-meta .num { color: var(--ink); }
+
+/* Posicionamiento en el tiempo: --t (inicio, s), --d (duración, s), --dur (escala, s) */
+.at { position: absolute; left: calc(var(--t) / var(--dur) * 100%); }
+.sp { position: absolute; top: 0; bottom: 0; left: calc(var(--t) / var(--dur) * 100%); width: calc(var(--d) / var(--dur) * 100%); }
+
+/* =====================================================================
+   1. Barra superior
+   ===================================================================== */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--topbar);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+  backdrop-filter: saturate(1.8) blur(20px);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; min-height: 52px; padding-block: 8px; }
+.brand { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.conn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; font-size: 12px; color: var(--ink-2); margin-right: auto; }
+.conn strong { color: var(--ink); font-weight: 600; font-size: 13px; }
+.conn .num { color: var(--ink); }
+
+.theme { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--track); }
+.theme button {
+  border: 0; background: transparent; color: var(--ink); cursor: pointer;
+  font-size: 12px; font-weight: 500; min-height: 32px; padding: 0 14px; border-radius: 999px;
+}
+.theme button[aria-pressed="true"] { background: var(--knob); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
+@media (pointer: coarse) { .theme button { min-height: 40px; } }
+@media (max-width: 1100px) {
+  .brand { margin-right: auto; }
+  .conn { order: 3; flex-basis: 100%; margin-right: 0; padding-bottom: 2px; }
+}
+
+/* =====================================================================
+   2. Protagonista: línea de tiempo + cronómetro
+   ===================================================================== */
+.hero { padding-block: clamp(40px, 6vw, 84px) clamp(72px, 10vw, 136px); }
+.hero h1 { font-size: clamp(36px, 5.4vw, 66px); }
+.hero-meta { margin-top: 14px; font-size: 15px; color: var(--ink-2); }
+.hero-meta .num { color: var(--ink); }
+
+.stage {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(28px, 3.4vw, 56px); margin-top: clamp(36px, 5vw, 64px); align-items: start;
+}
+
+/* Cronómetro */
+.chrono { width: clamp(300px, 26vw, 360px); padding-left: clamp(24px, 2.6vw, 40px); border-left: 1px solid var(--line); }
+.chrono-val {
+  font-family: var(--mono); font-weight: 500; line-height: .95;
+  font-size: clamp(58px, 5.4vw, 80px); letter-spacing: -.05em; margin-top: 10px; white-space: nowrap;
+}
+.chrono-val small { font-size: .3em; letter-spacing: 0; color: var(--ink-2); margin-left: .25em; }
+.chrono-delta { margin-top: 14px; font-size: 15px; color: var(--ink-2); }
+.chrono-delta .num { color: var(--ink); font-weight: 600; }
+.kv { margin-top: 22px; border-top: 1px solid var(--line); font-size: 13px; }
+.kv > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+.kv dt { color: var(--ink-2); }
+.kv dd { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Casillas Kp / Kd de la vuelta actual */
+.pd-now { margin-top: 24px; }
+.pd-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.pd-in label {
+  display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; cursor: text;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card);
+}
+.pd-in label:focus-within { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.pd-in span { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pd-in input {
+  flex: 1; width: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink);
+  font: 500 17px var(--mono); text-align: right; -moz-appearance: textfield; appearance: textfield;
+}
+.pd-in input::-webkit-inner-spin-button, .pd-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pd-hint { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+
+/* Línea de tiempo */
+.tl { --dur: 26.418; }
+.tl-scroll { overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.tl-in {
+  min-width: 660px; display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: 74px 124px 52px 28px;
+}
+.tl-k { font-size: 11px; color: var(--ink-2); align-self: center; padding-right: 10px; line-height: 1.25; }
+.tl-k.k-ev { align-self: end; padding-bottom: 12px; }
+.tl-k.k-ping, .tl-k.k-ax { align-self: start; padding-top: 6px; }
+.tl-tr { position: relative; grid-column: 2; z-index: 1; }
+
+.tl-grid { grid-column: 2; grid-row: 1 / -1; position: relative; pointer-events: none; }
+.tl-grid i { position: absolute; top: 0; bottom: 28px; width: 1px; background: var(--grid); }
+.tl-grid i.end { background: var(--ink); top: 40px; }
+
+.ev {
+  bottom: 12px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 13px; line-height: 1.3; text-align: center;
+}
+.ev b { font-weight: 600; display: block; }
+.ev .num { font-size: 12px; color: var(--ink-2); }
+.ev::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 1px; height: 12px; background: var(--ink); }
+.ev.srch { left: calc((var(--t) + var(--d) / 2) / var(--dur) * 100%); }
+.ev.srch::after { background: var(--accent); width: 2px; margin-left: -1px; }
+.ev.start { transform: none; text-align: left; }
+.ev.start::after { left: 0; }
+.ev.end { transform: translateX(-100%); text-align: right; }
+.ev.end::after { left: auto; right: 0; }
+
+.bar { height: 124px; border-radius: 10px; overflow: hidden; background: var(--track); }
+.bar .sp + .sp { border-left: 2px solid var(--bg); }
+.s-on {
+  background: var(--seg); color: var(--seg-ink);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 0 0 14px 16px;
+  font-size: 13px; white-space: nowrap;
+}
+.s-on .num { font-size: 17px; font-weight: 500; }
+.s-on span:first-child { opacity: .72; }
+.s-tol { background: var(--accent-soft); }
+.s-srch { background: var(--accent); }
+
+.pg {
+  top: 0; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap;
+}
+.pg::before { content: ""; width: 2px; height: 14px; background: var(--ink); margin-bottom: 5px; }
+.pg.first { transform: translateX(-1px); align-items: flex-start; }
+.pg.lost { color: var(--accent-ink); font-weight: 600; }
+.pg.lost::before {
+  width: 11px; height: 11px; margin: 2px 0 6px; background: var(--bg);
+  border: 2px solid var(--accent); transform: rotate(45deg);
+}
+
+.ax { border-top: 1px solid var(--line); }
+.ax span { position: absolute; top: 5px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); }
+.ax span:first-child { transform: none; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; padding-left: 76px; font-size: 12px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
+.sw.on { background: var(--seg); }
+.sw.tol { background: var(--accent-soft); }
+.sw.srch { background: var(--accent); }
+.sw.tick { width: 2px; height: 12px; background: var(--ink); border-radius: 0; }
+.sw.lost { width: 9px; height: 9px; border: 2px solid var(--accent); transform: rotate(45deg); border-radius: 0; }
+.sw.grid { width: 1px; height: 14px; background: var(--ink-2); border-radius: 0; }
+
+@media (max-width: 1020px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .chrono {
+    order: -1; width: auto; padding-left: 0; border-left: 0;
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 40px; align-items: end;
+  }
+  .chrono .kv { margin-top: 0; }
+  .pd-now { grid-column: 1 / -1; max-width: 420px; }
+}
+@media (max-width: 640px) {
+  .tl-in { min-width: 600px; grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: 70px 104px 52px 28px; }
+  .bar { height: 104px; }
+  .chrono { grid-template-columns: minmax(0, 1fr); }
+  .chrono .kv { margin-top: 20px; }
+  .legend { padding-left: 0; }
+}
+
+/* =====================================================================
+   3. Datos en directo (rejilla técnica, no tarjetas)
+   ===================================================================== */
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
+.m { background: var(--card); padding: clamp(18px, 2vw, 26px); display: flex; flex-direction: column; gap: 12px; }
+.m-a { grid-row: span 2; gap: 18px; }
+.m-f { grid-column: span 2; }
+.m .val { font-family: var(--mono); font-weight: 500; font-size: clamp(34px, 3vw, 42px); line-height: 1; letter-spacing: -.04em; }
+.m .val small { font-size: .42em; letter-spacing: 0; color: var(--ink-2); margin-left: .2em; }
+.m-a .val { font-size: clamp(52px, 5.4vw, 76px); }
+.m .note { font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.m .note .num { color: var(--ink); }
+.m .note b { color: var(--accent-ink); font-weight: 600; }
+
+/* Búsquedas frente a MAX_TIME */
+.mt { --dur: 5.6; display: grid; gap: 10px; margin-top: auto; }
+.mt-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 64px; align-items: center; gap: 12px; font-size: 12px; }
+.mt-row .num { text-align: right; font-size: 13px; }
+.mt-tr { position: relative; height: 22px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.mt-tr .sp + .sp { border-left: 2px solid var(--card); }
+.mt-tr .s-srch { border-radius: 0 4px 4px 0; }
+.mt-ref { position: relative; height: 0; grid-column: 2; }
+.mt-scale { display: grid; grid-template-columns: 82px minmax(0, 1fr) 64px; gap: 12px; }
+.mt-scale .tr { position: relative; height: 34px; }
+.mt-scale .tr > span { position: absolute; top: 0; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); }
+.mt-scale .tr > span:first-child { transform: none; }
+.mt-lim {
+  position: absolute; top: -86px; bottom: 36px; left: calc(5 / var(--dur) * 100%);
+  border-left: 1.5px dashed var(--ink-2);
+}
+.mt-lim span {
+  position: absolute; top: -4px; left: 6px;
+  font: 600 11px var(--mono); color: var(--ink); white-space: nowrap;
+}
+.mt-wrap { position: relative; margin-top: 26px; display: grid; gap: 10px; }
+
+/* Barras y escalas pequeñas */
+.meter { position: relative; height: 10px; border-radius: 5px; overflow: hidden; background: var(--track); --dur: 100; }
+.meter .sp + .sp { border-left: 2px solid var(--card); }
+.meter .ok { background: var(--seg); }
+.meter .tol { background: var(--accent-soft); }
+.meter .srch { background: var(--accent); }
+.meter .brief { background: var(--ink-2); }
+.split { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 14px; font-size: 12px; color: var(--ink-2); }
+.split dd { font-family: var(--mono); color: var(--ink); text-align: right; }
+
+.scale { position: relative; height: 40px; --dur: 68; }
+.scale .base { position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: var(--track); }
+.scale .zone { position: absolute; top: 13px; height: 4px; background: var(--ink-2); left: 0; width: calc(16 / 68 * 100%); }
+.scale .mark { top: 8px; width: 1px; height: 14px; background: var(--ink-2); }
+.scale .mark span, .scale .here span {
+  position: absolute; top: 18px; transform: translateX(-50%); white-space: nowrap;
+  font: 11px var(--mono); color: var(--ink-2);
+}
+.scale .here { top: 7px; width: 0; height: 0; }
+.scale .here::before {
+  content: ""; position: absolute; left: -6px; top: 1px; width: 12px; height: 12px;
+  background: var(--ink); transform: rotate(45deg); border: 2px solid var(--card);
+}
+.scale .here span { top: -2px; transform: translate(10px, -100%); color: var(--ink); font-weight: 600; }
+
+.pings { display: flex; gap: 6px; align-items: flex-end; height: 30px; }
+.pings i { width: 12px; height: 28px; border-radius: 3px; background: var(--seg); }
+.pings i.lost { background: transparent; border: 2px solid var(--accent); }
+
+.cols { display: flex; align-items: flex-end; gap: 18px; height: 112px; position: relative; padding: 18px 104px 0 0; }
+.col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font: 11px var(--mono); color: var(--ink-2); }
+.col i { width: 22px; height: calc(var(--v) / 8.001 * 72px); background: var(--seg); border-radius: 4px 4px 0 0; }
+.col.hi i { background: var(--accent); }
+.col.hi { color: var(--ink); font-weight: 600; }
+.cols .ref {
+  position: absolute; left: -6px; right: 0; bottom: calc(20px + 36px);
+  border-top: 1.5px dashed var(--ink-2);
+}
+.cols .ref span { position: absolute; right: 0; top: -18px; font: 11px var(--mono); color: var(--ink-2); }
+.m-f .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; align-items: end; }
+
+@media (max-width: 1020px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .m-a { grid-row: auto; grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+  .m-f { grid-column: auto; }
+  .m-f .row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* =====================================================================
+   4. Mensajes y avisos
+   ===================================================================== */
+.comms { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(36px, 5vw, 80px); align-items: start; }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.col-head h3 { font-size: 21px; font-weight: 600; letter-spacing: -.012em; }
+.col-head p { font-size: 13px; color: var(--ink-2); }
+.col-head p .num { color: var(--ink); }
+
+.log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.log th { text-align: left; font-weight: 500; font-size: 11px; color: var(--ink-2); padding: 10px 10px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.log td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.log td.h, .log td.r { color: var(--ink-2); white-space: nowrap; }
+.log td.a { font-weight: 600; white-space: nowrap; }
+.log td.d { color: var(--ink-2); overflow-wrap: anywhere; }
+.log td.s { font-family: var(--font); white-space: nowrap; color: var(--ink-2); }
+.log tr.grp th {
+  padding: 18px 0 6px; font-size: 12px; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--line);
+}
+.log tr.grp th span { font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+.log tr.bad { background: var(--accent-wash); }
+.log tr.bad td.s { color: var(--accent-ink); font-weight: 600; white-space: normal; }
+.log .err { display: block; font: 400 11.5px/1.4 var(--mono); margin-top: 2px; }
+.log tr.gap td { color: var(--accent-ink); border-bottom-style: dashed; border-bottom-color: var(--accent-soft); }
+.log tr.gap td.a { font-weight: 600; }
+.log-foot { margin-top: 12px; font-size: 12px; color: var(--ink-2); }
+
+.alerts li { padding: 18px 0 20px; border-bottom: 1px solid var(--line); }
+.al-meta { display: flex; gap: 12px; align-items: baseline; font-size: 12px; color: var(--ink-2); margin-bottom: 6px; }
+.al-meta .sev { font-weight: 600; color: var(--ink); }
+.al-hi .sev { color: var(--accent-ink); }
+.alerts p { font-size: 17px; line-height: 1.42; color: var(--ink-2); letter-spacing: -.005em; }
+.alerts p b { color: var(--ink); font-weight: 600; }
+.alerts p .num { font-size: .9em; color: var(--ink); }
+
+@media (max-width: 1020px) { .comms { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .log thead { display: none; }
+  .log tr { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) auto; grid-template-areas: "h r a a" "d d d s"; column-gap: 12px; row-gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--grid); }
+  .log tr.grp { display: block; padding: 0; border: 0; }
+  .log tr.grp th { display: block; }
+  .log td { border: 0; padding: 0; }
+  .log td.h { grid-area: h; } .log td.r { grid-area: r; } .log td.a { grid-area: a; }
+  .log td.d { grid-area: d; } .log td.s { grid-area: s; text-align: right; }
+  .log tr.bad td.s { grid-column: 1 / -1; grid-row: 3; text-align: left; }
+}
+
+/* =====================================================================
+   5. Historial (fila horizontal)
+   ===================================================================== */
+.row-nav { display: flex; gap: 10px; align-items: center; }
+.row-nav .sec-meta { margin-right: 10px; }
+.circ {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--track); color: var(--ink); display: grid; place-items: center;
+}
+.circ:hover { background: var(--line); }
+.circ svg { width: 16px; height: 16px; }
+
+.laps {
+  --side: max(var(--gut), (100% - var(--wrap)) / 2);
+  display: grid; grid-auto-flow: column; grid-auto-columns: clamp(262px, 24vw, 306px);
+  gap: 20px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--side);
+  padding: 6px var(--side) 30px; scrollbar-width: none;
+}
+.laps::-webkit-scrollbar { display: none; }
+.lap {
+  scroll-snap-align: start; background: var(--card); border: 1px solid var(--card-line);
+  border-radius: var(--radius); padding: 22px 22px 18px;
+  display: flex; flex-direction: column; gap: 14px; min-height: 368px;
+}
+.lap-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lap h3 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.lap .when { font-size: 12px; color: var(--ink-2); }
+.tag { font-size: 12px; font-weight: 600; color: var(--ink); width: fit-content; }
+.tag-bug { color: var(--accent-ink); border: 1.5px solid currentColor; border-radius: 999px; padding: 2px 10px; }
+.lap-time { font-family: var(--mono); font-size: 34px; font-weight: 500; letter-spacing: -.045em; line-height: 1; }
+.lap-time small { font-size: .42em; letter-spacing: 0; color: var(--ink-2); margin-left: .2em; }
+.lap-time.none { color: var(--ink-2); }
+.mini { position: relative; height: 8px; --dur: 36; }
+.mini .run { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--d) / var(--dur) * 100%); background: var(--seg); border-radius: 4px; }
+.mini .sp { background: var(--accent); }
+.mini .ghost { border: 1.5px dashed var(--ink-2); border-left: 0; border-radius: 0 4px 4px 0; background: transparent; }
+.lap dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 13px; }
+.lap dt { color: var(--ink-2); }
+.lap dd { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.lap dd.hi { color: var(--accent-ink); font-weight: 600; }
+.lap .why { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.lap .why b { color: var(--ink); font-weight: 600; }
+.lap footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.lap footer .num { color: var(--ink); }
+
+/* =====================================================================
+   Ajuste del PD
+   ===================================================================== */
+.pd-top {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: clamp(36px, 5vw, 80px); align-items: start; margin-bottom: clamp(48px, 6vw, 80px);
+}
+.pd-pair {
+  margin-top: 26px; font-family: var(--mono); font-weight: 500; line-height: 1;
+  font-size: clamp(48px, 5vw, 72px); letter-spacing: -.045em; white-space: nowrap;
+}
+.pd-pair span { font: 600 .26em var(--font); letter-spacing: 0; color: var(--ink-2); margin-right: .4em; vertical-align: .9em; }
+.pd-pair span + span, .pd-pair b + span { margin-left: .9em; }
+.pd-pair b { font-weight: inherit; }
+.pd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; border-top: 1px solid var(--line); font-size: 13px; }
+.pd-stats > div { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.pd-stats > div:nth-child(odd) { padding-right: 16px; }
+.pd-stats dt { color: var(--ink-2); }
+.pd-stats dd { font: 500 17px var(--mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pd-rule { margin-top: 20px; font-size: 15px; color: var(--ink-2); }
+.pd-rule b { color: var(--ink); font-weight: 600; }
+.pd-why { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.pd-why .num { color: var(--ink); }
+
+/* Gráfica: tiempo medio por combinación (escala 0–36 s) */
+.pc { --dur: 36; position: relative; display: grid; grid-template-columns: 136px minmax(0, 1fr) 84px; margin-top: 14px; }
+.pc-grid { position: absolute; left: 136px; right: 84px; top: 0; bottom: 26px; pointer-events: none; }
+.pc-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); }
+.pc-k { grid-column: 1; align-self: center; padding-right: 12px; font: 13px var(--mono); white-space: nowrap; }
+.pc-k.best { font-weight: 600; }
+.pc-tr { grid-column: 2; position: relative; height: 54px; display: flex; align-items: center; }
+.pc-bar { height: 24px; width: calc(var(--d) / var(--dur) * 100%); border-radius: 0 4px 4px 0; background: var(--seg-2); }
+.pc-bar.best { background: var(--ink); }
+.pc-bar.ne { background: transparent; border: 1.5px dashed var(--ink-2); border-left: 0; }
+.pc-v { position: absolute; left: calc(var(--d) / var(--dur) * 100% + 10px); font: 13px var(--mono); white-space: nowrap; }
+.pc-v.best { font-weight: 600; }
+.pc-ax { grid-column: 2; position: relative; height: 26px; border-top: 1px solid var(--line); }
+.pc-ax span { position: absolute; top: 6px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
+.pc-ax span:first-child { transform: none; }
+.pd-chart .legend { padding-left: 136px; }
+.sw.best { background: var(--ink); }
+.sw.ok2 { background: var(--seg-2); }
+.sw.ne { background: transparent; border: 1.5px dashed var(--ink-2); }
+
+/* Tabla por combinación */
+.pd-scroll { overflow-x: auto; }
+.pd-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
+.pd-table th, .pd-table td { padding: 14px 0 14px 20px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
+.pd-table th:first-child { padding-left: 0; text-align: left; }
+.pd-table thead th:last-child { text-align: left; }
+.pd-table thead th { font-size: 11px; font-weight: 500; color: var(--ink-2); padding-block: 10px 8px; }
+.pd-table td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.pd-table tbody th { font: 500 14px var(--mono); }
+.pd-table tbody th small { display: block; margin-top: 3px; font: 400 12px var(--font); color: var(--ink-2); }
+.pd-table td.st { text-align: left; font-family: var(--font); color: var(--ink-2); }
+.pd-table td.hi { color: var(--accent-ink); font-weight: 600; }
+.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); }
+.tag-best { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 1020px) { .pd-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .pc { grid-template-columns: 112px minmax(0, 1fr) 76px; }
+  .pc-grid { left: 112px; right: 76px; }
+  .pc-k { font-size: 12px; }
+  .pd-chart .legend { padding-left: 0; }
+}
+
+/* =====================================================================
+   6. Guardar
+   ===================================================================== */
+.save { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 40px clamp(40px, 6vw, 96px); align-items: end; }
+.save .duo { font-size: clamp(30px, 4.2vw, 50px); }
+.save .kv { margin-top: 0; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 26px; min-height: 50px; padding: 0 30px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 500; letter-spacing: -.01em;
+}
+.btn:hover { opacity: .86; }
+.btn svg { width: 18px; height: 18px; }
+.save-note { margin-top: 14px; font-size: 12px; color: var(--ink-2); }
+.save-note .num { color: var(--ink); }
+@media (max-width: 860px) { .save { grid-template-columns: minmax(0, 1fr); } .btn { width: 100%; } }
+
+footer.site { border-top: 1px solid var(--line); padding-block: 24px 40px; font-size: 12px; color: var(--ink-2); }
+footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+
+<!-- ================================================================
+     1. Barra superior
+     ================================================================ -->
+<header class="top">
+  <div class="wrap">
+    <span class="brand">motorbits-pitwall</span>
+    <div class="conn" aria-label="Estado de la conexión MQTT">
+      <strong>Conectado</strong>
+      <span>broker <span class="num">193.147.79.117:21883</span></span>
+      <span>topic <span class="num">/SETR/2026/12/</span></span>
+      <span>último mensaje <span class="num">18:42:34</span> · hace 3 s</span>
+    </div>
+    <div class="theme" role="group" aria-label="Tema">
+      <button type="button" data-set-theme="light" aria-pressed="false">Claro</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ================================================================
+     2. Protagonista: la vuelta
+     ================================================================ -->
+<section class="hero wrap" aria-labelledby="h-vuelta">
+  <h1 class="duo" id="h-vuelta"><b>Vuelta 4.</b> Mejor tiempo de la sesión.</h1>
+  <p class="hero-meta">Sesión del 19 de diciembre · terminada a las <span class="num">18:42:31</span> · esperando START_LAP de la vuelta 5</p>
+
+  <div class="stage">
+    <figure class="tl" aria-label="Línea de tiempo de la vuelta 4: 26,418 s con dos búsquedas de línea, a los 6,876 s y a los 17,393 s, y un PING perdido hacia los 16 s.">
+      <div class="tl-scroll">
+        <div class="tl-in">
+          <div class="tl-grid" aria-hidden="true">
+            <i class="at" style="--t:0"></i><i class="at" style="--t:4"></i><i class="at" style="--t:8"></i><i class="at" style="--t:12"></i>
+            <i class="at" style="--t:16"></i><i class="at" style="--t:20"></i><i class="at" style="--t:24"></i>
+            <i class="at end" style="--t:26.418"></i>
+          </div>
+
+          <div class="tl-k k-ev" style="grid-row:1">Eventos</div>
+          <div class="tl-tr" style="grid-row:1">
+            <div class="at ev start" style="--t:0"><b>START_LAP</b><span class="num">18:42:04.786</span></div>
+            <div class="at ev srch" style="--t:6.876;--d:1.226"><b>Búsqueda 1 · 1,226 s</b><span class="num">6,876 → 8,102</span></div>
+            <div class="at ev srch" style="--t:17.393;--d:1.627"><b>Búsqueda 2 · 1,627 s</b><span class="num">17,393 → 19,020</span></div>
+            <div class="at ev end" style="--t:26.418"><b>END_LAP</b><span class="num">18:42:31.204</span></div>
+          </div>
+
+          <div class="tl-k" style="grid-row:2">Estado</div>
+          <div class="tl-tr bar" style="grid-row:2">
+            <div class="sp s-on" style="--t:0;--d:6.574" title="Siguiendo la línea: 0,000 → 6,574 s"><span>Siguiendo la línea</span><span class="num">6,574 s</span></div>
+            <div class="sp s-tol" style="--t:6.574;--d:0.302" title="Tolerancia (inferida): sin línea desde ≈6,574 s; LINE_LOST a los 6,874 s"></div>
+            <div class="sp s-srch" style="--t:6.876;--d:1.226" title="Búsqueda 1: INIT_LINE_SEARCH 6,876 s → STOP_LINE_SEARCH 8,102 s (1,226 s)"></div>
+            <div class="sp s-on" style="--t:8.102;--d:8.989" title="Siguiendo la línea: 8,102 → 17,091 s"><span>Siguiendo la línea</span><span class="num">8,989 s</span></div>
+            <div class="sp s-tol" style="--t:17.091;--d:0.302" title="Tolerancia (inferida): sin línea desde ≈17,091 s; LINE_LOST a los 17,391 s"></div>
+            <div class="sp s-srch" style="--t:17.393;--d:1.627" title="Búsqueda 2: INIT_LINE_SEARCH 17,393 s → STOP_LINE_SEARCH 19,020 s (1,627 s)"></div>
+            <div class="sp s-on" style="--t:19.020;--d:7.398" title="Siguiendo la línea: 19,020 → 26,405 s; parado al detectar el obstáculo"><span>Siguiendo la línea</span><span class="num">7,385 s</span></div>
+          </div>
+
+          <div class="tl-k k-ping" style="grid-row:3">PING<br>time (ms)</div>
+          <div class="tl-tr" style="grid-row:3">
+            <div class="at pg first" style="--t:0.008">8</div>
+            <div class="at pg" style="--t:4.001">4001</div>
+            <div class="at pg" style="--t:8.002">8002</div>
+            <div class="at pg" style="--t:12.000">12000</div>
+            <div class="at pg lost" style="--t:16" title="No llegó el PING esperado hacia los 16 000 ms">≈16000 perdido</div>
+            <div class="at pg" style="--t:20.001">20001</div>
+            <div class="at pg" style="--t:24.002">24002</div>
+          </div>
+
+          <div class="tl-k k-ax" style="grid-row:4">t (s)</div>
+          <div class="tl-tr ax" style="grid-row:4" aria-hidden="true">
+            <span class="at" style="--t:0">0</span><span class="at" style="--t:2">2</span><span class="at" style="--t:4">4</span>
+            <span class="at" style="--t:6">6</span><span class="at" style="--t:8">8</span><span class="at" style="--t:10">10</span>
+            <span class="at" style="--t:12">12</span><span class="at" style="--t:14">14</span><span class="at" style="--t:16">16</span>
+            <span class="at" style="--t:18">18</span><span class="at" style="--t:20">20</span><span class="at" style="--t:22">22</span>
+            <span class="at" style="--t:24">24</span><span class="at" style="--t:26">26</span>
+          </div>
+        </div>
+      </div>
+      <ul class="legend">
+        <li><span class="sw on"></span>Siguiendo la línea</li>
+        <li><span class="sw tol"></span>Tolerancia de 300 ms antes de LINE_LOST (inferida)</li>
+        <li><span class="sw srch"></span>Buscando: INIT → STOP_LINE_SEARCH</li>
+        <li><span class="sw tick"></span>PING recibido</li>
+        <li><span class="sw lost"></span>PING perdido</li>
+        <li><span class="sw grid"></span>Cada 4 s, PING esperado</li>
+      </ul>
+    </figure>
+
+    <aside class="chrono" aria-label="Cronómetro">
+      <div>
+        <p class="lbl">Tiempo de vuelta</p>
+        <p class="chrono-val">26,418<small>s</small></p>
+        <p class="chrono-delta"><span class="num">−0,912 s</span> respecto a la vuelta 2</p>
+      </div>
+      <dl class="kv">
+        <div><dt>START_LAP</dt><dd>18:42:04.786</dd></div>
+        <div><dt>END_LAP</dt><dd>time 26418</dd></div>
+        <div><dt>Vuelta 2</dt><dd>27,330 s</dd></div>
+        <div><dt>Estado</dt><dd>terminada</dd></div>
+      </dl>
+      <div class="pd-now">
+        <p class="lbl">PD de esta vuelta</p>
+        <div class="pd-in">
+          <label for="kp-actual"><span>Kp</span><input id="kp-actual" name="kp" type="number" inputmode="decimal" min="0" step="any" value="190"></label>
+          <label for="kd-actual"><span>Kd</span><input id="kd-actual" name="kd" type="number" inputmode="decimal" min="0" step="any" value="350"></label>
+        </div>
+        <p class="pd-hint">No llegan por MQTT: se guardan con la vuelta.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================================================================
+     3. Datos en directo
+     ================================================================ -->
+<section class="sec band" aria-labelledby="h-datos">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="duo" id="h-datos"><b>En directo.</b> Vuelta 4: 18 mensajes válidos en 26,4 s.</h2>
+      <p class="sec-meta">Último dato: VISIBLE_LINE a las <span class="num">18:42:31.217</span></p>
+    </div>
+
+    <div class="metrics">
+      <!-- A: tiempo buscando (celda grande) -->
+      <div class="m m-a">
+        <p class="lbl">Tiempo buscando la línea</p>
+        <p class="val">2,853<small>s</small></p>
+        <p class="note"><span class="num">10,8 %</span> de la vuelta en 2 búsquedas, media <span class="num">1,427 s</span>. Las barras miden desde la primera lectura sin línea, que es lo que cuenta MAX_TIME.</p>
+        <div class="mt">
+          <div class="mt-wrap">
+            <div class="mt-row">
+              <span>Búsqueda 1</span>
+              <div class="mt-tr" title="300 ms de tolerancia + 1,226 s buscando = 1,528 s">
+                <div class="sp s-tol" style="--t:0;--d:0.302"></div>
+                <div class="sp s-srch" style="--t:0.302;--d:1.226"></div>
+              </div>
+              <span class="num">1,528 s</span>
+            </div>
+            <div class="mt-row">
+              <span>Búsqueda 2</span>
+              <div class="mt-tr" title="300 ms de tolerancia + 1,627 s buscando = 1,929 s">
+                <div class="sp s-tol" style="--t:0;--d:0.302"></div>
+                <div class="sp s-srch" style="--t:0.302;--d:1.627"></div>
+              </div>
+              <span class="num">1,929 s</span>
+            </div>
+            <div class="mt-scale" aria-hidden="true">
+              <span></span>
+              <div class="tr">
+                <span class="at" style="--t:0">0</span><span class="at" style="--t:1">1</span><span class="at" style="--t:2">2</span>
+                <span class="at" style="--t:3">3</span><span class="at" style="--t:4">4</span><span class="at" style="--t:5">5</span>
+                <div class="mt-lim"><span>MAX_TIME 5 s</span></div>
+              </div>
+              <span></span>
+            </div>
+          </div>
+          <p class="note">Peor caso <span class="num">1,93 s</span> de <span class="num">5,00 s</span>. En la vuelta 3 se agotó: <b>el coche paró sin enviar END_LAP</b>.</p>
+        </div>
+      </div>
+
+      <!-- B: pérdidas -->
+      <div class="m">
+        <p class="lbl">Pérdidas de línea</p>
+        <p class="val">2</p>
+        <p class="note">LINE_LOST a los <span class="num">6,874 s</span> y a los <span class="num">17,391 s</span>. Vuelta 2: 2 · vuelta 1: 4.</p>
+      </div>
+
+      <!-- C: línea visible -->
+      <div class="m">
+        <p class="lbl">Línea visible</p>
+        <p class="val">86,12<small>%</small></p>
+        <div class="meter" role="img" aria-label="86,12 % visible; 10,80 % buscando; 2,29 % de tolerancia; 0,79 % en pérdidas breves">
+          <div class="sp ok" style="--t:0;--d:86.12"></div>
+          <div class="sp srch" style="--t:86.12;--d:10.80"></div>
+          <div class="sp tol" style="--t:96.92;--d:2.29"></div>
+          <div class="sp brief" style="--t:99.21;--d:0.79"></div>
+        </div>
+        <dl class="split">
+          <dt>Buscando</dt><dd>2,85 s</dd>
+          <dt>Tolerancia</dt><dd>0,60 s</dd>
+          <dt>Pérdidas &lt; 300 ms</dt><dd>0,21 s</dd>
+        </dl>
+      </div>
+
+      <!-- D: obstáculo -->
+      <div class="m">
+        <p class="lbl">Distancia del obstáculo</p>
+        <p class="val">11<small>cm</small></p>
+        <div class="scale" role="img" aria-label="Parado a 11 cm. Frena desde 35 cm y confirma la parada a 16 cm. Alcance del sensor, unos 68 cm.">
+          <div class="base"></div>
+          <div class="zone"></div>
+          <div class="at mark" style="--t:16"><span>16</span></div>
+          <div class="at mark" style="--t:35"><span>35</span></div>
+          <div class="at mark" style="--t:68;margin-left:-1px"><span style="transform:translateX(-100%)">68 cm</span></div>
+          <div class="at here" style="--t:11"><span>11</span></div>
+        </div>
+        <p class="note">Frena desde 35 cm, para con 2 lecturas ≤ 16 cm y mide 150 ms después.</p>
+      </div>
+
+      <!-- E: PING -->
+      <div class="m">
+        <p class="lbl">PING recibidos</p>
+        <p class="val">6<small>de 7</small></p>
+        <div class="pings" role="img" aria-label="7 PING esperados; el quinto, hacia los 16 s, no llegó">
+          <i></i><i></i><i></i><i></i><i class="lost"></i><i></i><i></i>
+        </div>
+        <p class="note">Falta el de <span class="num">≈16 000 ms</span>, entre 12000 y 20001.</p>
+      </div>
+
+      <!-- F: intervalo medio -->
+      <div class="m m-f">
+        <p class="lbl">Intervalo medio entre PING</p>
+        <div class="row">
+          <div>
+            <p class="val">4,80<small>s</small></p>
+            <p class="note" style="margin-top:12px">Esperado <span class="num">4,00 s</span>. Sin el hueco del PING perdido, <span class="num">4,00 s</span>; máximo <span class="num">8,00 s</span>.</p>
+          </div>
+          <div class="cols" role="img" aria-label="Intervalos: 3,99; 4,00; 4,00; 8,00; 4,00 segundos">
+            <div class="ref"><span>4,00 esperado</span></div>
+            <div class="col" style="--v:3.993"><i></i>3,99</div>
+            <div class="col" style="--v:4.001"><i></i>4,00</div>
+            <div class="col" style="--v:3.998"><i></i>4,00</div>
+            <div class="col hi" style="--v:8.001"><i></i>8,00</div>
+            <div class="col" style="--v:4.001"><i></i>4,00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     4. Mensajes recibidos y avisos
+     ================================================================ -->
+<section class="sec" aria-labelledby="h-msgs">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="duo" id="h-msgs"><b>Mensajes y avisos.</b> 20 recibidos, 2 no pasan el schema.</h2>
+      <p class="sec-meta">Validados contra <span class="num">schema/message.json</span></p>
+    </div>
+
+    <div class="comms">
+      <div>
+        <div class="col-head">
+          <h3>Mensajes recibidos</h3>
+          <p><span class="num">18</span> válidos · <span class="num">2</span> inválidos</p>
+        </div>
+        <table class="log">
+          <thead>
+            <tr><th scope="col">Hora</th><th scope="col">+t (s)</th><th scope="col">Acción</th><th scope="col">Datos</th><th scope="col">Schema</th></tr>
+          </thead>
+          <tbody>
+            <tr class="grp"><th colspan="5" scope="colgroup">Fuera de vuelta</th></tr>
+            <tr class="bad">
+              <td class="h">18:42:34.117</td><td class="r">—</td><td class="a">—</td><td class="d">prueba</td>
+              <td class="s">inválido<span class="err">no es JSON: carácter inesperado en la posición 0</span></td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="grp"><th colspan="5" scope="colgroup">Vuelta 4<span>START_LAP 18:42:04.786</span></th></tr>
+            <tr><td class="h">18:42:31.217</td><td class="r">26,431</td><td class="a">VISIBLE_LINE</td><td class="d">value 86.12</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:31.204</td><td class="r">26,418</td><td class="a">END_LAP</td><td class="d">time 26418</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:31.191</td><td class="r">26,405</td><td class="a">OBSTACLE_DETECTED</td><td class="d">distance 11</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:28.788</td><td class="r">24,002</td><td class="a">PING</td><td class="d">time 24002</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:24.787</td><td class="r">20,001</td><td class="a">PING</td><td class="d">time 20001</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:23.808</td><td class="r">19,022</td><td class="a">LINE_FOUND</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:23.806</td><td class="r">19,020</td><td class="a">STOP_LINE_SEARCH</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:22.179</td><td class="r">17,393</td><td class="a">INIT_LINE_SEARCH</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:22.177</td><td class="r">17,391</td><td class="a">LINE_LOST</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr class="gap"><td class="h">≈18:42:20.8</td><td class="r">≈16,0</td><td class="a">PING</td><td class="d">no recibido</td><td class="s">—</td></tr>
+            <tr><td class="h">18:42:16.786</td><td class="r">12,000</td><td class="a">PING</td><td class="d">time 12000</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:12.890</td><td class="r">8,104</td><td class="a">LINE_FOUND</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:12.888</td><td class="r">8,102</td><td class="a">STOP_LINE_SEARCH</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:12.788</td><td class="r">8,002</td><td class="a">PING</td><td class="d">time 8002</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:11.662</td><td class="r">6,876</td><td class="a">INIT_LINE_SEARCH</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:11.660</td><td class="r">6,874</td><td class="a">LINE_LOST</td><td class="d">—</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:08.787</td><td class="r">4,001</td><td class="a">PING</td><td class="d">time 4001</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:04.794</td><td class="r">0,008</td><td class="a">PING</td><td class="d">time 8</td><td class="s">válido</td></tr>
+            <tr><td class="h">18:42:04.786</td><td class="r">0,000</td><td class="a">START_LAP</td><td class="d">—</td><td class="s">válido</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="grp"><th colspan="5" scope="colgroup">Fuera de vuelta</th></tr>
+            <tr class="bad">
+              <td class="h">18:41:57.402</td><td class="r">—</td><td class="a">START_LAP</td><td class="d">{"team_name": "MotorBits", "id": 12, "action": "START_LAP"}</td>
+              <td class="s">inválido<span class="err">id: 12 no es de tipo «string»</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="log-foot">Todos llevan <span class="num">team_name "MotorBits"</span> e <span class="num">id "12"</span>; se omiten en la columna Datos.</p>
+      </div>
+
+      <div>
+        <div class="col-head">
+          <h3>Avisos</h3>
+          <p><span class="num">2</span> altos · <span class="num">2</span> medios</p>
+        </div>
+        <ol class="alerts">
+          <li>
+            <div class="al-meta"><span class="sev">Media</span><span class="num">18:42:34.117</span></div>
+            <p><b>Payload descartado.</b> «prueba» no es JSON y no se asigna a ninguna vuelta.</p>
+          </li>
+          <li class="al-hi">
+            <div class="al-meta"><span class="sev">Alta</span><span class="num">18:42:21.786</span></div>
+            <p><b>PING perdido en la vuelta 4.</b> Tocaba hacia los 16 s; el siguiente llegó a los <span class="num">20,001 s</span>, 8,00 s después del anterior.</p>
+          </li>
+          <li>
+            <div class="al-meta"><span class="sev">Media</span><span class="num">18:41:57.402</span></div>
+            <p><b>START_LAP inválido.</b> El campo id llegó como número y no abrió ninguna vuelta.</p>
+          </li>
+          <li class="al-hi">
+            <div class="al-meta"><span class="sev">Alta</span><span class="num">18:39:27.024</span></div>
+            <p><b>Vuelta 3 sin END_LAP.</b> Más de 5 s buscando sin STOP_LINE_SEARCH: el coche ha parado por MAX_TIME y la vuelta queda abierta.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================
+     5. Historial
+     ================================================================ -->
+<section class="sec band" aria-labelledby="h-hist">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="duo" id="h-hist"><b>Historial.</b> 4 vueltas hoy y 3 del 17 de diciembre.</h2>
+      <div class="row-nav">
+        <p class="sec-meta">Barras en escala común, 0 a 36 s</p>
+        <button class="circ" type="button" data-scroll="-1" aria-label="Vueltas anteriores">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+        </button>
+        <button class="circ" type="button" data-scroll="1" aria-label="Vueltas siguientes">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="laps" id="laps" tabindex="0" role="region" aria-label="Vueltas, de la más reciente a la más antigua">
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 4</h3><span class="when">Hoy · 18:42</span></div>
+      <p class="tag">Mejor de la sesión</p>
+      <p class="lap-time">26,418<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:26.418"></div>
+        <div class="sp" style="--t:6.876;--d:1.226"></div><div class="sp" style="--t:17.393;--d:1.627"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>2</dd>
+        <dt>Buscando</dt><dd>2,853 s</dd>
+        <dt>Línea visible</dt><dd>86,12 %</dd>
+        <dt>Obstáculo</dt><dd>11 cm</dd>
+        <dt>PING</dt><dd class="hi">6 / 7</dd>
+      </dl>
+      <footer><span>Sin guardar</span><span>18 mensajes</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 3</h3><span class="when">Hoy · 18:39</span></div>
+      <p class="tag tag-bug">Bug MAX_TIME</p>
+      <p class="lap-time none">sin END_LAP</p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:14.418"></div>
+        <div class="sp" style="--t:4.108;--d:0.944"></div><div class="sp" style="--t:9.720;--d:4.698"></div>
+        <div class="sp ghost" style="--t:14.418;--d:21.582"></div>
+      </div>
+      <p class="why"><b>Paró a los 14,4 s</b> tras 5 s sin línea, pero no envió END_LAP. El ESP32 siguió mandando PING hasta los 40,0 s, cuando se reinició.</p>
+      <dl>
+        <dt>Pérdidas</dt><dd>2</dd>
+        <dt>Última búsqueda</dt><dd class="hi">4,698 s</dd>
+        <dt>PING</dt><dd>11</dd>
+      </dl>
+      <footer><span>No guardada</span><span>24 mensajes</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 2</h3><span class="when">Hoy · 18:35</span></div>
+      <p class="tag">&nbsp;</p>
+      <p class="lap-time">27,330<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:27.330"></div>
+        <div class="sp" style="--t:7.914;--d:1.276"></div><div class="sp" style="--t:18.642;--d:1.211"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>2</dd>
+        <dt>Buscando</dt><dd>2,487 s</dd>
+        <dt>Línea visible</dt><dd>87,90 %</dd>
+        <dt>Obstáculo</dt><dd>10 cm</dd>
+        <dt>PING</dt><dd>7 / 7</dd>
+      </dl>
+      <footer><span>Guardada</span><span class="num">9d13f5c</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 1</h3><span class="when">Hoy · 18:31</span></div>
+      <p class="tag">&nbsp;</p>
+      <p class="lap-time">31,072<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:31.072"></div>
+        <div class="sp" style="--t:5.235;--d:0.981"></div><div class="sp" style="--t:11.872;--d:1.420"></div>
+        <div class="sp" style="--t:19.404;--d:2.115"></div><div class="sp" style="--t:24.952;--d:1.062"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>4</dd>
+        <dt>Buscando</dt><dd>5,578 s</dd>
+        <dt>Línea visible</dt><dd>77,25 %</dd>
+        <dt>Obstáculo</dt><dd>12 cm</dd>
+        <dt>PING</dt><dd>8 / 8</dd>
+      </dl>
+      <footer><span>Guardada</span><span class="num">e42b7a0</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 3</h3><span class="when">17 dic · 19:12</span></div>
+      <p class="tag">&nbsp;</p>
+      <p class="lap-time">29,884<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:29.884"></div>
+        <div class="sp" style="--t:9.300;--d:1.150"></div><div class="sp" style="--t:21.010;--d:1.252"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>2</dd>
+        <dt>Buscando</dt><dd>2,402 s</dd>
+        <dt>Línea visible</dt><dd>89,20 %</dd>
+        <dt>Obstáculo</dt><dd>13 cm</dd>
+        <dt>PING</dt><dd>8 / 8</dd>
+      </dl>
+      <footer><span>Guardada</span><span class="num">c51e9f3</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 2</h3><span class="when">17 dic · 19:05</span></div>
+      <p class="tag">&nbsp;</p>
+      <p class="lap-time">32,517<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:32.517"></div>
+        <div class="sp" style="--t:6.120;--d:1.310"></div><div class="sp" style="--t:14.880;--d:1.402"></div>
+        <div class="sp" style="--t:25.330;--d:1.254"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>3</dd>
+        <dt>Buscando</dt><dd>3,966 s</dd>
+        <dt>Línea visible</dt><dd>84,05 %</dd>
+        <dt>Obstáculo</dt><dd>14 cm</dd>
+        <dt>PING</dt><dd>9 / 9</dd>
+      </dl>
+      <footer><span>Guardada</span><span class="num">8a0d47b</span></footer>
+    </article>
+
+    <article class="lap">
+      <div class="lap-h"><h3>Vuelta 1</h3><span class="when">17 dic · 18:58</span></div>
+      <p class="tag">&nbsp;</p>
+      <p class="lap-time">35,140<small>s</small></p>
+      <div class="mini" aria-hidden="true">
+        <div class="run" style="--d:35.140"></div>
+        <div class="sp" style="--t:4.410;--d:1.180"></div><div class="sp" style="--t:10.050;--d:1.506"></div>
+        <div class="sp" style="--t:16.820;--d:1.391"></div><div class="sp" style="--t:23.300;--d:1.497"></div>
+        <div class="sp" style="--t:29.640;--d:1.256"></div>
+      </div>
+      <dl>
+        <dt>Pérdidas</dt><dd>5</dd>
+        <dt>Buscando</dt><dd>6,830 s</dd>
+        <dt>Línea visible</dt><dd>74,90 %</dd>
+        <dt>Obstáculo</dt><dd>12 cm</dd>
+        <dt>PING</dt><dd>9 / 9</dd>
+      </dl>
+      <footer><span>Guardada</span><span class="num">3f9c2e1</span></footer>
+    </article>
+  </div>
+</section>
+
+<!-- ================================================================
+     Ajuste del PD
+     ================================================================ -->
+<section class="sec" aria-labelledby="h-pd">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="duo" id="h-pd"><b>Ajuste del PD.</b> Kp 170 y Kd 350, la mejor combinación hasta ahora.</h2>
+      <p class="sec-meta">7 vueltas en 4 combinaciones</p>
+    </div>
+
+    <div class="pd-top">
+      <div class="pd-best">
+        <div class="col-head"><h3>Mejor combinación</h3><p>2 de 4 cumplen el criterio</p></div>
+        <p class="pd-pair"><span>Kp</span><b>170</b><span>Kd</span><b>350</b></p>
+        <dl class="pd-stats">
+          <div><dt>Tiempo medio</dt><dd>28,607 s</dd></div>
+          <div><dt>Mejor vuelta</dt><dd>27,330 s</dd></div>
+          <div><dt>Vueltas completas</dt><dd>2 de 2</dd></div>
+          <div><dt>Pérdidas medias</dt><dd>2,0</dd></div>
+        </dl>
+        <p class="pd-rule"><b>Criterio:</b> menor tiempo medio entre las combinaciones con al menos 2 vueltas completas.</p>
+        <p class="pd-why">Kp 190 · Kd 350 tiene la vuelta más rápida, <span class="num">26,418 s</span>, pero solo una completa: la vuelta 3 terminó por MAX_TIME.</p>
+      </div>
+
+      <figure class="pd-chart" aria-label="Tiempo medio por combinación. Kp 150 Kd 300: 33,829 s. Kp 170 Kd 250: 31,072 s, una sola vuelta. Kp 170 Kd 350: 28,607 s, la mejor. Kp 190 Kd 350: 26,418 s, una sola vuelta completa.">
+        <div class="col-head"><h3>Tiempo medio por combinación</h3><p>Vueltas completas, escala 0 a 36 s</p></div>
+        <div class="pc">
+          <div class="pc-grid" aria-hidden="true">
+            <i class="at" style="--t:0"></i><i class="at" style="--t:6"></i><i class="at" style="--t:12"></i><i class="at" style="--t:18"></i>
+            <i class="at" style="--t:24"></i><i class="at" style="--t:30"></i><i class="at" style="--t:36"></i>
+          </div>
+
+          <span class="pc-k">Kp 150 · Kd 300</span>
+          <div class="pc-tr" title="Kp 150 · Kd 300: media 33,829 s en 2 vueltas completas"><i class="pc-bar" style="--d:33.829"></i><span class="pc-v" style="--d:33.829">33,829 s</span></div>
+
+          <span class="pc-k">Kp 170 · Kd 250</span>
+          <div class="pc-tr" title="Kp 170 · Kd 250: 31,072 s en 1 vuelta completa; no cumple el criterio"><i class="pc-bar ne" style="--d:31.072"></i><span class="pc-v" style="--d:31.072">31,072 s</span></div>
+
+          <span class="pc-k best">Kp 170 · Kd 350</span>
+          <div class="pc-tr" title="Kp 170 · Kd 350: media 28,607 s en 2 vueltas completas; mejor combinación"><i class="pc-bar best" style="--d:28.607"></i><span class="pc-v best" style="--d:28.607">28,607 s</span></div>
+
+          <span class="pc-k">Kp 190 · Kd 350</span>
+          <div class="pc-tr" title="Kp 190 · Kd 350: 26,418 s en 1 vuelta completa (y 1 incompleta); no cumple el criterio"><i class="pc-bar ne" style="--d:26.418"></i><span class="pc-v" style="--d:26.418">26,418 s</span></div>
+
+          <div class="pc-ax" aria-hidden="true">
+            <span class="at" style="--t:0">0</span><span class="at" style="--t:6">6</span><span class="at" style="--t:12">12</span><span class="at" style="--t:18">18</span>
+            <span class="at" style="--t:24">24</span><span class="at" style="--t:30">30</span><span class="at" style="--t:36">36 s</span>
+          </div>
+        </div>
+        <ul class="legend">
+          <li><span class="sw best"></span>Mejor combinación</li>
+          <li><span class="sw ok2"></span>Cumple el criterio</li>
+          <li><span class="sw ne"></span>Menos de 2 vueltas completas</li>
+        </ul>
+      </figure>
+    </div>
+
+    <div class="col-head"><h3>Vueltas por combinación</h3><p>Medias sobre vueltas completas</p></div>
+    <div class="pd-scroll">
+      <table class="pd-table">
+        <thead>
+          <tr>
+            <th scope="col">Combinación</th><th scope="col">Vueltas</th><th scope="col">Mejor tiempo</th><th scope="col">Tiempo medio</th>
+            <th scope="col">Pérdidas medias</th><th scope="col">Incompletas</th><th scope="col">Criterio</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Kp 150 · Kd 300<small>17 dic · vueltas 1 y 2</small></th>
+            <td>2</td><td>32,517 s</td><td>33,829 s</td><td>4,0</td><td>0</td><td class="st">cumple</td>
+          </tr>
+          <tr>
+            <th scope="row">Kp 170 · Kd 250<small>hoy · vuelta 1</small></th>
+            <td>1</td><td>31,072 s</td><td>31,072 s</td><td>4,0</td><td>0</td><td class="st">falta 1 vuelta completa</td>
+          </tr>
+          <tr class="best">
+            <th scope="row">Kp 170 · Kd 350<small>17 dic · vuelta 3 y hoy · vuelta 2</small></th>
+            <td>2</td><td>27,330 s</td><td>28,607 s</td><td>2,0</td><td>0</td><td class="st"><span class="tag-best">Mejor combinación</span></td>
+          </tr>
+          <tr>
+            <th scope="row">Kp 190 · Kd 350<small>hoy · vueltas 3 y 4 · la actual</small></th>
+            <td>2</td><td>26,418 s</td><td>26,418 s</td><td>2,0</td><td class="hi">1</td><td class="st">falta 1 vuelta completa</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="log-foot">Incompleta: vuelta sin END_LAP. La vuelta 3 de hoy cuenta en Vueltas e Incompletas, no en las medias.</p>
+  </div>
+</section>
+
+<!-- ================================================================
+     6. Guardar en GitHub
+     ================================================================ -->
+<section class="sec" aria-labelledby="h-save">
+  <div class="wrap save">
+    <h2 class="duo" id="h-save"><b>Guardar.</b> La vuelta 4 aún no está en el repositorio.</h2>
+    <div>
+      <dl class="kv">
+        <div><dt>Archivo</dt><dd>laps/2026-12-19/vuelta-04.json</dd></div>
+        <div><dt>Contenido</dt><dd>18 mensajes · 1 aviso</dd></div>
+        <div><dt>Commit</dt><dd>Vuelta 4: 26,418 s, 2 pérdidas</dd></div>
+        <div><dt>Rama</dt><dd>main</dd></div>
+      </dl>
+      <button class="btn" type="button">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11"/></svg>
+        Guardar vuelta en GitHub
+      </button>
+      <p class="save-note">Último guardado: vuelta 2 · <span class="num">9d13f5c</span> · 18:36:12</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>motorbits-pitwall · Práctica 4 de SETR · URJC · equipo 12</span>
+    <span>Maqueta con datos de ejemplo: no hay conexión MQTT real.</span>
+  </div>
+</footer>
+
+<script>
+{
+  /* Interruptor de tema */
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll('[data-set-theme]');
+  const paint = () => buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.setTheme === root.dataset.theme)));
+  buttons.forEach(b => b.addEventListener('click', () => {
+    root.dataset.theme = b.dataset.setTheme;
+    try { localStorage.setItem('pitwall-theme', b.dataset.setTheme); } catch (e) {}
+    paint();
+  }));
+  paint();
+
+  /* Flechas del historial */
+  const row = document.getElementById('laps');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll('[data-scroll]').forEach(b => b.addEventListener('click', () => {
+    const card = row.querySelector('.lap');
+    const step = card ? card.getBoundingClientRect().width + 20 : 300;
+    row.scrollBy({ left: Number(b.dataset.scroll) * step, behavior: still.matches ? 'auto' : 'smooth' });
+  }));
+}
+</script>
+</body>
+</html>
