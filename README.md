@@ -1,6 +1,6 @@
 # MotorBits pitwall
 
-Panel de telemetría en directo para el coche sigue-líneas MotorBits
+> Panel de telemetría en directo para el coche sigue-líneas MotorBits
 
 ![captura del panel](docs/panel.png)
 
