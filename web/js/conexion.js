@@ -1,15 +1,16 @@
 // WebSocket con el puente (/ws), con reconexión automática.
 //
-// El puente manda tres tipos de mensaje:
-//   hola     al conectar: { estado, historial: [sobres] }
+// El puente manda estos mensajes:
+//   hola     al conectar: { estado, historial: [sobres], vueltas: [resúmenes] }
 //   estado   cuando cambia la conexión MQTT: { mqtt, broker, topic, error }
 //   mensaje  un sobre por cada mensaje MQTT recibido
+//   vuelta   el resumen de una vuelta cerrada (o actualizada) del historial
 
 const REINTENTO_MIN_MS = 1000;
 const REINTENTO_MAX_MS = 15000;
 
 /**
- * conectar({ alAbrir(hola), alEstado(estado), alMensaje(sobre), alCerrar() })
+ * conectar({ alAbrir(hola), alEstado(estado), alMensaje(sobre), alVuelta(resumen), alCerrar() })
  */
 export function conectar(callbacks) {
   let espera = REINTENTO_MIN_MS;
@@ -32,6 +33,8 @@ export function conectar(callbacks) {
         callbacks.alEstado(d);
       } else if (d.tipo === 'mensaje') {
         callbacks.alMensaje(d);
+      } else if (d.tipo === 'vuelta') {
+        callbacks.alVuelta(d.vuelta);
       }
     });
 

@@ -5,6 +5,7 @@
   con la hora de recepción, porque los mensajes del coche no traen hora.
 - Reenvía los sobres a las páginas abiertas por WebSocket (/ws).
 - Sirve la carpeta web/ en http://127.0.0.1:8000.
+- Cierra las vueltas y guarda su resumen en data/vueltas.json (historial).
 
 La configuración (broker, puerto, topic) se lee de .env; ver .env.example.
 
@@ -28,9 +29,11 @@ from aiohttp import WSMsgType, web
 from dotenv import load_dotenv
 
 from pitwall.validacion import validar
+from pitwall.vueltas import Almacen, Seguimiento, sin_sobres
 
 RAIZ = Path(__file__).resolve().parent
 WEB_DIR = RAIZ / "web"
+HOSTS_LOCALES = {"localhost", "127.0.0.1", "::1"}
 HISTORIAL_MAX = 2000  # sobres que se guardan en memoria para quien abre la página tarde
 REINTENTO_MIN_S = 1
 REINTENTO_MAX_S = 30
@@ -52,6 +55,7 @@ class Config:
     http_host: str
     http_port: int
     registro_dir: Path | None  # None: no se guarda nada en disco
+    vueltas_archivo: Path | None = None  # None: el historial solo vive en memoria
 
 
 def leer_config(entorno: dict[str, str]) -> Config:
@@ -70,6 +74,7 @@ def leer_config(entorno: dict[str, str]) -> Config:
         return n
 
     registro = entorno.get("REGISTRO_DIR", "data")
+    vueltas = entorno.get("VUELTAS_ARCHIVO", "data/vueltas.json")
     return Config(
         mqtt_host=entorno["MQTT_HOST"],
         mqtt_port=puerto("MQTT_PORT"),
@@ -77,6 +82,7 @@ def leer_config(entorno: dict[str, str]) -> Config:
         http_host=entorno.get("HTTP_HOST") or "127.0.0.1",
         http_port=puerto("HTTP_PORT", "8000"),
         registro_dir=(RAIZ / registro) if registro else None,
+        vueltas_archivo=(RAIZ / vueltas) if vueltas else None,
     )
 
 
@@ -108,6 +114,10 @@ class Puente:
         self.clientes: set[web.WebSocketResponse] = set()
         self.historial: deque[dict[str, Any]] = deque(maxlen=HISTORIAL_MAX)
         self.n = 0
+        self.almacen = Almacen(config.vueltas_archivo)
+        # las vueltas que llegan por un broker local son del simulador
+        origen = "local" if config.mqtt_host in HOSTS_LOCALES else "broker"
+        self.seguimiento = Seguimiento(self.almacen.contar_del_dia, lambda: {}, origen)
         self.estado: dict[str, Any] = {
             "tipo": "estado",
             "mqtt": "conectando",
@@ -133,10 +143,24 @@ class Puente:
     async def recibir(self, payload: bytes, topic: str) -> dict[str, Any]:
         self.n += 1
         sobre = crear_sobre(payload, topic, time.time() * 1000, self.n)
+        cerradas = self.seguimiento.nueva(sobre)  # si es START_LAP le añade sobre["vuelta"]
+        await self._guardar_vueltas(cerradas)
         self.historial.append(sobre)
         self._registrar(sobre)
         await self.difundir(sobre)
         return sobre
+
+    async def _guardar_vueltas(self, cerradas: list[dict]) -> None:
+        for v in cerradas:
+            self.almacen.anadir(v)
+            log.info("vuelta %d cerrada (%s) y guardada", v["num"], v["estado"])
+            await self.difundir({"tipo": "vuelta", "vuelta": sin_sobres(v)})
+
+    async def revisar_vueltas(self) -> None:
+        """Cierra por tiempo: gracia tras END_LAP, MAX_TIME agotado o silencio."""
+        while True:
+            await asyncio.sleep(1)
+            await self._guardar_vueltas(self.seguimiento.revisar(time.time() * 1000))
 
     def _registrar(self, sobre: dict[str, Any]) -> None:
         if self.config.registro_dir is None:
@@ -178,7 +202,8 @@ class Puente:
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
         await ws.send_str(json.dumps(
-            {"tipo": "hola", "estado": self.estado, "historial": list(self.historial)},
+            {"tipo": "hola", "estado": self.estado, "historial": list(self.historial),
+             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas]},
             ensure_ascii=False,
         ))
         self.clientes.add(ws)
@@ -216,9 +241,11 @@ async def principal(config: Config) -> None:
     await runner.setup()
     await web.TCPSite(runner, config.http_host, config.http_port).start()
     log.info("panel en http://%s:%d", config.http_host, config.http_port)
+    revisar = asyncio.create_task(puente.revisar_vueltas())
     try:
         await puente.escuchar_mqtt()
     finally:
+        revisar.cancel()
         await runner.cleanup()
 
 

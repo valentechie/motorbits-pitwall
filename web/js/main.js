@@ -20,6 +20,7 @@ pintarTema();
 
 const estado = {
   sobres: [],
+  vueltas: [],  // historial guardado por el puente (resúmenes)
   conn: { puente: false, mqtt: null, broker: null, topic: null, error: null },
 };
 
@@ -29,6 +30,7 @@ const el = {
   datos: document.getElementById('datos'),
   datosIn: document.getElementById('datos-in'),
   mensajes: document.getElementById('mensajes-in'),
+  historial: document.getElementById('historial-in'),
 };
 
 // Solo se toca el DOM si el HTML cambia: así no se pierde la selección ni el scroll de la tabla
@@ -49,7 +51,19 @@ function repintar() {
   el.datos.hidden = !analisis.actual;
   poner(el.datosIn, vistas.enDirecto(analisis));
   poner(el.mensajes, vistas.mensajes(analisis));
+  poner(el.historial, vistas.historial(estado.vueltas, ahora));
 }
+
+// Flechas del historial (el contenido se repinta, así que se escucha en la sección)
+el.historial.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-scroll]');
+  const fila = el.historial.querySelector('.laps');
+  if (!b || !fila) return;
+  const tarjeta = fila.querySelector('.lap');
+  const paso = tarjeta ? tarjeta.getBoundingClientRect().width + 20 : 300;
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  fila.scrollBy({ left: Number(b.dataset.scroll) * paso, behavior: quieto ? 'auto' : 'smooth' });
+});
 
 // El cronómetro de una vuelta en curso avanza entre repintados
 function cronometro() {
@@ -67,6 +81,7 @@ function cronometro() {
 conectar({
   alAbrir(hola) {
     estado.sobres = hola.historial;
+    estado.vueltas = hola.vueltas || [];
     estado.conn = { ...hola.estado, puente: true };
     repintar();
   },
@@ -76,6 +91,12 @@ conectar({
   },
   alMensaje(sobre) {
     estado.sobres.push(sobre);
+    repintar();
+  },
+  alVuelta(resumen) {
+    const i = estado.vueltas.findIndex(v => v.id === resumen.id);
+    if (i >= 0) estado.vueltas[i] = resumen;
+    else estado.vueltas.push(resumen);
     repintar();
   },
   alCerrar() {

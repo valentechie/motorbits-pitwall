@@ -1,0 +1,314 @@
+{
+ "nombre": "max_time",
+ "interrumpida": false,
+ "ahora": 1797702169794,
+ "sobres": [
+  {
+   "tipo": "mensaje",
+   "n": 1,
+   "recibido_en": 1797702124786,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"START_LAP\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "START_LAP"
+   },
+   "vuelta": {
+    "id": "fixture",
+    "num": 1,
+    "kp": null,
+    "kd": null,
+    "origen": "local"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 2,
+   "recibido_en": 1797702124790,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":4}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 4
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 3,
+   "recibido_en": 1797702128790,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":4004}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 4004
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 4,
+   "recibido_en": 1797702129286,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"LINE_LOST\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "LINE_LOST"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 5,
+   "recibido_en": 1797702129288,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"INIT_LINE_SEARCH\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "INIT_LINE_SEARCH"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 6,
+   "recibido_en": 1797702130345,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"STOP_LINE_SEARCH\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "STOP_LINE_SEARCH"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 7,
+   "recibido_en": 1797702130347,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"LINE_FOUND\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "LINE_FOUND"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 8,
+   "recibido_en": 1797702132789,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":8003}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 8003
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 9,
+   "recibido_en": 1797702136786,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":12000}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 12000
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 10,
+   "recibido_en": 1797702140788,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":16002}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 16002
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 11,
+   "recibido_en": 1797702144158,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"LINE_LOST\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "LINE_LOST"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 12,
+   "recibido_en": 1797702144160,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"INIT_LINE_SEARCH\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "INIT_LINE_SEARCH"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 13,
+   "recibido_en": 1797702144792,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":20006}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 20006
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 14,
+   "recibido_en": 1797702148792,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":24006}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 24006
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 15,
+   "recibido_en": 1797702152794,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":28008}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 28008
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 16,
+   "recibido_en": 1797702156791,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":32005}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 32005
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 17,
+   "recibido_en": 1797702160794,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":36008}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 36008
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 18,
+   "recibido_en": 1797702164793,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":40007}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 40007
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 19,
+   "recibido_en": 1797702168794,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":44008}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 44008
+   }
+  }
+ ],
+ "esperado": {
+  "estado": "max_time",
+  "tiempo": null,
+  "parada": 24.072,
+  "perdidas": 2,
+  "buscando": 5.755,
+  "visible": null,
+  "obstaculo": null,
+  "pings_recibidos": 12,
+  "pings_esperados": 12,
+  "pings_perdidos": [],
+  "busquedas": [
+   {
+    "ini": 4.502,
+    "dur": 1.057
+   },
+   {
+    "ini": 19.374,
+    "dur": 4.698
+   }
+  ]
+ }
+}

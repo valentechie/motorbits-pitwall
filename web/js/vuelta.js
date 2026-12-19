@@ -24,8 +24,13 @@ const PING = PING_PERIOD_MS / 1000;
 // ---------------------------------------------------------------- reparto en vueltas
 
 function nuevaVuelta(sobre, num) {
+  const info = sobre.vuelta || {};  // lo añade el puente al START_LAP: id, num del día, kp, kd, origen
   return {
-    num,
+    num: info.num ?? num,
+    id: info.id ?? null,
+    kp: info.kp ?? null,
+    kd: info.kd ?? null,
+    origen: info.origen ?? null,
     inicio: sobre.recibido_en,      // ms epoch
     sobres: [],
     invalidos: [],

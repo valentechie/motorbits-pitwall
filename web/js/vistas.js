@@ -545,3 +545,118 @@ export function mensajes(an) {
       </div>
     </div>`;
 }
+
+// ---------------------------------------------------------------- historial (5a)
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** "2026-12-19" -> Date local a mediodía (sin líos de zona horaria). */
+const diaDe = (fecha) => { const [a, m, d] = fecha.split('-').map(Number); return new Date(a, m - 1, d, 12); };
+const fechaHoy = (ahora) => { const d = new Date(ahora); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; };
+
+function cuando(v, hoy) {
+  const h = hora(v.inicio, false).slice(0, 5);
+  if (v.fecha === hoy) return `Hoy · ${h}`;
+  const d = diaDe(v.fecha);
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]} · ${h}`;
+}
+
+/** La vuelta terminada más rápida de cada día (para la etiqueta «Mejor del día»). */
+function mejoresDelDia(vueltas) {
+  const mejores = new Map();
+  for (const v of vueltas) {
+    if (v.estado !== 'terminada') continue;
+    const m = mejores.get(v.fecha);
+    if (!m || v.tiempo < m.tiempo) mejores.set(v.fecha, v);
+  }
+  return new Set([...mejores.values()].map(v => v.id));
+}
+
+function tarjeta(v, escala, mejores, hoy) {
+  const completa = v.estado === 'terminada';
+  const sim = v.origen === 'local' ? ' <span class="sim">· simulada</span>' : '';
+  let etiqueta = '<p class="tag">&nbsp;</p>';
+  if (v.estado === 'max_time') etiqueta = '<p class="tag tag-bug">Parada por MAX_TIME</p>';
+  else if (!completa) etiqueta = '<p class="tag tag-bug">Sin END_LAP</p>';
+  else if (mejores.has(v.id)) etiqueta = '<p class="tag">Mejor del día</p>';
+
+  const tiempo = completa ? `<p class="lap-time">${fmt(v.tiempo)}<small>s</small></p>` : '<p class="lap-time none">sin END_LAP</p>';
+  const corre = completa ? v.tiempo : (v.parada ?? v.fin);
+  const busq = (v.busquedas || []).filter(b => b.dur !== null)
+    .map(b => `<div class="sp" style="--t:${b.ini};--d:${b.dur}"></div>`).join('');
+  const fantasma = v.estado === 'max_time' && v.fin > v.parada
+    ? `<div class="sp ghost" style="--t:${v.parada};--d:${Math.min(v.fin, escala) - v.parada}"></div>` : '';
+  const mini = `<div class="mini" style="--dur:${escala}" aria-hidden="true"><div class="run" style="--d:${Math.min(corre, escala)}"></div>${busq}${fantasma}</div>`;
+
+  let porque = '';
+  let datosVuelta;
+  const pingHi = v.pings_perdidos.length ? ' class="hi"' : '';
+  if (completa) {
+    datosVuelta = [
+      ['Pérdidas', v.perdidas], ['Buscando', `${fmt(v.buscando)} s`],
+      ['Línea visible', v.visible === null ? '—' : `${fmt(v.visible, 2)} %`],
+      ['Obstáculo', v.obstaculo === null ? '—' : `${v.obstaculo} cm`],
+      ['PING', `${v.pings_recibidos} / ${v.pings_esperados}`, pingHi],
+    ];
+  } else {
+    if (v.estado === 'max_time') {
+      porque = `<p class="why"><b>Paró a los ${fmt(v.parada, 1)} s</b> tras ${fmt(MAX_TIME, 0)} s sin línea, pero no envió END_LAP.</p>`;
+    } else if (v.estado === 'sin_end_lap') {
+      porque = '<p class="why"><b>Llegó el START_LAP de la siguiente</b> sin que llegara el END_LAP de esta.</p>';
+    } else {
+      porque = `<p class="why"><b>Dejaron de llegar mensajes</b> a los ${fmt(v.fin, 1)} s sin END_LAP.</p>`;
+    }
+    const ultima = v.busquedas.length ? v.busquedas[v.busquedas.length - 1] : null;
+    datosVuelta = [
+      ['Pérdidas', v.perdidas],
+      ...(ultima && ultima.total !== null ? [['Última búsqueda', `${fmt(ultima.total)} s`, ' class="hi"']] : []),
+      ['PING', v.pings_recibidos],
+    ];
+  }
+  const dl = datosVuelta.map(([k, x, c = '']) => `<dt>${k}</dt><dd${c}>${esc(x)}</dd>`).join('');
+  const guardada = v.issue
+    ? `<a href="${esc(v.issue.url)}" target="_blank" rel="noopener">Issue #${esc(v.issue.numero)}</a>` : '<span>Sin guardar</span>';
+
+  return `<article class="lap">
+      <div class="lap-h"><h3>Vuelta ${v.num}</h3><span class="when">${cuando(v, hoy)}${sim}</span></div>
+      ${etiqueta}${tiempo}${mini}${porque}<dl>${dl}</dl>
+      <footer>${guardada}<span>${plural(v.mensajes, 'mensaje', 'mensajes')}</span></footer>
+    </article>`;
+}
+
+export function historial(vueltas, ahora) {
+  const hoy = fechaHoy(ahora);
+  const flechas = (dir, txt, d) => `<button class="circ" type="button" data-scroll="${dir}" aria-label="${txt}">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
+
+  if (!vueltas.length) {
+    return `<div class="wrap"><div class="sec-head"><h2 class="duo" id="h-hist"><b>Historial.</b> Todavía no hay vueltas guardadas.</h2></div>
+      <p class="empty">El puente guarda cada vuelta al cerrarse en data/vueltas.json.</p></div>`;
+  }
+
+  // «4 vueltas hoy y 3 del 17 de diciembre»
+  const porDia = new Map();
+  for (const v of vueltas) porDia.set(v.fecha, (porDia.get(v.fecha) || 0) + 1);
+  const dias = [...porDia.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([f, n], i) => {
+    const cuantas = i === 0 ? plural(n, 'vuelta', 'vueltas') : String(n);
+    if (f === hoy) return `${cuantas} hoy`;
+    const d = diaDe(f);
+    return `${cuantas} del ${d.getDate()} de ${MESES[d.getMonth()]}`;
+  });
+
+  const maximo = Math.max(...vueltas.map(v => (v.estado === 'terminada' ? v.tiempo : v.fin) || 0));
+  const escala = Math.max(36, Math.ceil(maximo / 6) * 6);
+  const mejores = mejoresDelDia(vueltas);
+  const tarjetas = [...vueltas].sort((a, b) => b.inicio - a.inicio).map(v => tarjeta(v, escala, mejores, hoy)).join('');
+
+  return `<div class="wrap">
+      <div class="sec-head">
+        <h2 class="duo" id="h-hist"><b>Historial.</b> ${lista(dias)}.</h2>
+        <div class="row-nav">
+          <p class="sec-meta">Barras en escala común, 0 a ${escala} s</p>
+          ${flechas(-1, 'Vueltas anteriores', 'M10 3 5 8l5 5')}${flechas(1, 'Vueltas siguientes', 'm6 3 5 5-5 5')}
+        </div>
+      </div>
+    </div>
+    <div class="laps" tabindex="0" role="region" aria-label="Vueltas, de la más reciente a la más antigua">${tarjetas}</div>`;
+}

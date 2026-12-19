@@ -221,3 +221,63 @@ test('vistas: empate con la mejor vuelta', () => {
   const an = analizar([...vueltaMaqueta(), ...segunda], T0 + 100000);
   assert.match(vistas.protagonista(an, T0 + 100000), /Mismo tiempo que la vuelta 1, la mejor\./);
 });
+
+// ---------------------------------------------------------------- 5a: fixtures compartidos con pitwall/vueltas.py
+
+import fs from 'node:fs';
+const DIR_FX = new URL('./fixtures/vueltas/', import.meta.url);
+
+for (const f of fs.readdirSync(DIR_FX)) {
+  test(`fixture compartido ${f}: mismo resumen que en Python`, () => {
+    const fx = JSON.parse(fs.readFileSync(new URL(f, DIR_FX)));
+    let sobres = fx.sobres;
+    if (fx.interrumpida) sobres = [...sobres, { ...sobres[0], n: 999, recibido_en: fx.ahora + 1, vuelta: undefined }];
+    const v = analizar(sobres, fx.ahora).vueltas[0];
+    const e = fx.esperado;
+    assert.equal(v.estado, e.estado);
+    assert.equal(v.num, 1);
+    assert.equal(v.pings.length, e.pings_recibidos);
+    assert.equal(v.pingsEsperados, e.pings_esperados);
+    assert.deepEqual(v.pingsPerdidos.map(p => p.slot), e.pings_perdidos);
+    assert.equal(v.busquedas.filter(b => b.lost !== null).length, e.perdidas);
+    cerca(v.tiempoBuscando, e.buscando, 0.002);
+  });
+}
+
+test('5a: el número de vuelta lo pone el puente', () => {
+  const sobres = vueltaMaqueta();
+  sobres[0] = { ...sobres[0], vuelta: { id: 'x', num: 5, kp: 190, kd: 350, origen: 'broker' } };
+  const v = analizar(sobres, T0 + 40000).actual;
+  assert.deepEqual([v.num, v.id, v.kp, v.kd, v.origen], [5, 'x', 190, 350, 'broker']);
+});
+
+function resumenEjemplo(extra) {
+  return { id: 'a', num: 1, fecha: '2026-12-19', inicio: T0, estado: 'terminada', origen: 'broker', kp: 190, kd: 350,
+    tiempo: 26.418, parada: null, fin: 26.431, perdidas: 2, buscando: 2.853, tolerancia: 0.604, peor_busqueda: 1.929,
+    busquedas: [{ ini: 6.876, dur: 1.226, total: 1.528 }, { ini: 17.393, dur: 1.627, total: 1.929 }],
+    visible: 86.12, obstaculo: 11, pings_recibidos: 6, pings_esperados: 7, pings_perdidos: [4],
+    mensajes: 18, invalidos: 0, avisos: [], issue: null, ...extra };
+}
+
+test('5a: historial con vueltas de varios días, MAX_TIME, simulada e issue', () => {
+  const ahora = new Date(2026, 11, 19, 19, 0).getTime();
+  const vs = [
+    resumenEjemplo({ id: 'a', fecha: '2026-12-17', inicio: new Date(2026, 11, 17, 19, 12).getTime() }),
+    resumenEjemplo({ id: 'b', num: 1, inicio: new Date(2026, 11, 19, 18, 31).getTime(), tiempo: 31.072,
+                     issue: { numero: 12, url: 'https://github.com/valentechie/motorbits-pitwall/issues/12' } }),
+    resumenEjemplo({ id: 'c', num: 2, estado: 'max_time', tiempo: null, parada: 14.418, fin: 40,
+                     busquedas: [{ ini: 9.722, dur: 4.696, total: 5 }], inicio: new Date(2026, 11, 19, 18, 39).getTime() }),
+    resumenEjemplo({ id: 'd', num: 3, origen: 'local', inicio: new Date(2026, 11, 19, 18, 42).getTime() }),
+  ];
+  const html = vistas.historial(vs, ahora);
+  assert.match(html, /<b>Historial\.<\/b> 3 vueltas hoy y 1 del 17 de diciembre\./);
+  assert.match(html, /Parada por MAX_TIME/);
+  assert.match(html, /Paró a los 14,4 s/);
+  assert.match(html, /· simulada/);
+  assert.match(html, /Issue #12/);
+  assert.match(html, /Mejor del día/);
+  assert.match(html, /escala común, 0 a 42 s/);
+  assert.ok(html.indexOf('Vuelta 3') < html.indexOf('Vuelta 2'));  // la más reciente primero
+  assert.ok(!/NaN|undefined/.test(html));
+  assert.match(vistas.historial([], ahora), /Todavía no hay vueltas guardadas/);
+});

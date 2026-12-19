@@ -1,5 +1,5 @@
 /* Estilos del panel: copiados de mockup.html, sin los bloques aplazados
-   (historial, ajuste del PD y guardar en GitHub). */
+   (se recuperan en la fase 5). */
 /* =====================================================================
    Tokens
    ===================================================================== */
@@ -383,3 +383,51 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .empty { font-size: 15px; color: var(--ink-2); padding: 18px 0; }
 .chrono-val.none { font-size: clamp(34px, 3vw, 44px); color: var(--ink-2); letter-spacing: -.03em; }
 .hero .live { color: var(--accent-ink); }
+
+/* =====================================================================
+   5. Historial (fila horizontal)
+   ===================================================================== */
+.row-nav { display: flex; gap: 10px; align-items: center; }
+.row-nav .sec-meta { margin-right: 10px; }
+.circ {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--track); color: var(--ink); display: grid; place-items: center;
+}
+.circ:hover { background: var(--line); }
+.circ svg { width: 16px; height: 16px; }
+
+.laps {
+  --side: max(var(--gut), (100% - var(--wrap)) / 2);
+  display: grid; grid-auto-flow: column; grid-auto-columns: clamp(262px, 24vw, 306px);
+  gap: 20px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--side);
+  padding: 6px var(--side) 30px; scrollbar-width: none;
+}
+.laps::-webkit-scrollbar { display: none; }
+.lap {
+  scroll-snap-align: start; background: var(--card); border: 1px solid var(--card-line);
+  border-radius: var(--radius); padding: 22px 22px 18px;
+  display: flex; flex-direction: column; gap: 14px; min-height: 368px;
+}
+.lap-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lap h3 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.lap .when { font-size: 12px; color: var(--ink-2); }
+.tag { font-size: 12px; font-weight: 600; color: var(--ink); width: fit-content; }
+.tag-bug { color: var(--accent-ink); border: 1.5px solid currentColor; border-radius: 999px; padding: 2px 10px; }
+.lap-time { font-family: var(--mono); font-size: 34px; font-weight: 500; letter-spacing: -.045em; line-height: 1; }
+.lap-time small { font-size: .42em; letter-spacing: 0; color: var(--ink-2); margin-left: .2em; }
+.lap-time.none { color: var(--ink-2); }
+.mini { position: relative; height: 8px; --dur: 36; }
+.mini .run { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--d) / var(--dur) * 100%); background: var(--seg); border-radius: 4px; }
+.mini .sp { background: var(--accent); }
+.mini .ghost { border: 1.5px dashed var(--ink-2); border-left: 0; border-radius: 0 4px 4px 0; background: transparent; }
+.lap dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 13px; }
+.lap dt { color: var(--ink-2); }
+.lap dd { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.lap dd.hi { color: var(--accent-ink); font-weight: 600; }
+.lap .why { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.lap .why b { color: var(--ink); font-weight: 600; }
+.lap footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.lap footer .num { color: var(--ink); }
+.lap footer a { color: var(--ink); }
+.lap .sim { color: var(--ink-2); font-weight: 400; }

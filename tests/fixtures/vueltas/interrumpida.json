@@ -1,0 +1,86 @@
+{
+ "nombre": "interrumpida",
+ "interrumpida": true,
+ "ahora": 1797702132789,
+ "sobres": [
+  {
+   "tipo": "mensaje",
+   "n": 1,
+   "recibido_en": 1797702124786,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"START_LAP\"}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "START_LAP"
+   },
+   "vuelta": {
+    "id": "fixture",
+    "num": 1,
+    "kp": null,
+    "kd": null,
+    "origen": "local"
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 2,
+   "recibido_en": 1797702124786,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":0}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 0
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 3,
+   "recibido_en": 1797702128793,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":4007}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 4007
+   }
+  },
+  {
+   "tipo": "mensaje",
+   "n": 4,
+   "recibido_en": 1797702132789,
+   "topic": "/SETR/2026/12/",
+   "raw": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":8003}",
+   "valido": true,
+   "errores": [],
+   "msg": {
+    "team_name": "MotorBits",
+    "id": "12",
+    "action": "PING",
+    "time": 8003
+   }
+  }
+ ],
+ "esperado": {
+  "estado": "sin_end_lap",
+  "tiempo": null,
+  "parada": null,
+  "perdidas": 0,
+  "buscando": 0,
+  "visible": null,
+  "obstaculo": null,
+  "pings_recibidos": 3,
+  "pings_esperados": 3,
+  "pings_perdidos": [],
+  "busquedas": []
+ }
+}
