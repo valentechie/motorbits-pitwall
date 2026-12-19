@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>motorbits-pitwall · puente</title>
+<style>
+  body { font: 14px/1.4 ui-monospace, monospace; margin: 1.5rem; }
+  #estado { margin-bottom: 1rem; }
+  .inv { color: #b00020; }
+</style>
+</head>
+<body>
+<!-- Página provisional de la fase 2: solo enseña lo que llega por /ws.
+     En la fase 3 se sustituye por el panel basado en la maqueta. -->
+<div id="estado">Conectando con el puente…</div>
+<ol id="lista" reversed></ol>
+<script>
+  const estado = document.getElementById('estado');
+  const lista = document.getElementById('lista');
+
+  function pintarEstado(e) {
+    estado.textContent = `MQTT ${e.mqtt} · broker ${e.broker} · topic ${e.topic}` +
+      (e.error ? ` · ${e.error}` : '');
+  }
+
+  function pintarSobre(s) {
+    const li = document.createElement('li');
+    const hora = new Date(s.recibido_en).toLocaleTimeString('es-ES', { hour12: false });
+    li.textContent = `${hora}  ${s.raw}` + (s.valido ? '' : `  → inválido: ${s.errores.join('; ')}`);
+    if (!s.valido) li.className = 'inv';
+    lista.prepend(li);
+  }
+
+  function conectar() {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.tipo === 'hola') { lista.replaceChildren(); pintarEstado(d.estado); d.historial.forEach(pintarSobre); }
+      else if (d.tipo === 'estado') pintarEstado(d);
+      else if (d.tipo === 'mensaje') pintarSobre(d);
+    };
+    ws.onclose = () => { estado.textContent = 'Sin conexión con el puente; reintentando…'; setTimeout(conectar, 2000); };
+  }
+  conectar();
+</script>
+</body>
+</html>
