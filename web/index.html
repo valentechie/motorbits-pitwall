@@ -2,46 +2,63 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>motorbits-pitwall · puente</title>
-<style>
-  body { font: 14px/1.4 ui-monospace, monospace; margin: 1.5rem; }
-  #estado { margin-bottom: 1rem; }
-  .inv { color: #b00020; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motorbits-pitwall</title>
+<script>
+  /* Aplica el tema antes de pintar, para que no parpadee. */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('pitwall-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/css/panel.css">
+<script type="module" src="/js/main.js"></script>
 </head>
 <body>
-<!-- Página provisional de la fase 2: solo enseña lo que llega por /ws.
-     En la fase 3 se sustituye por el panel basado en la maqueta. -->
-<div id="estado">Conectando con el puente…</div>
-<ol id="lista" reversed></ol>
-<script>
-  const estado = document.getElementById('estado');
-  const lista = document.getElementById('lista');
 
-  function pintarEstado(e) {
-    estado.textContent = `MQTT ${e.mqtt} · broker ${e.broker} · topic ${e.topic}` +
-      (e.error ? ` · ${e.error}` : '');
-  }
+<header class="top">
+  <div class="wrap">
+    <span class="brand">motorbits-pitwall</span>
+    <div class="conn" id="conn" aria-label="Estado de la conexión MQTT" aria-live="polite">
+      <strong>Conectando con el puente…</strong>
+    </div>
+    <div class="theme" role="group" aria-label="Tema">
+      <button type="button" data-set-theme="light" aria-pressed="false">Claro</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+</header>
 
-  function pintarSobre(s) {
-    const li = document.createElement('li');
-    const hora = new Date(s.recibido_en).toLocaleTimeString('es-ES', { hour12: false });
-    li.textContent = `${hora}  ${s.raw}` + (s.valido ? '' : `  → inválido: ${s.errores.join('; ')}`);
-    if (!s.valido) li.className = 'inv';
-    lista.prepend(li);
-  }
+<main>
+  <!-- La vuelta: línea de tiempo y cronómetro -->
+  <section class="hero wrap" id="hero" aria-labelledby="h-vuelta">
+    <h1 class="duo" id="h-vuelta"><b>Conectando.</b> Esperando al puente.</h1>
+  </section>
 
-  function conectar() {
-    const ws = new WebSocket(`ws://${location.host}/ws`);
-    ws.onmessage = (ev) => {
-      const d = JSON.parse(ev.data);
-      if (d.tipo === 'hola') { lista.replaceChildren(); pintarEstado(d.estado); d.historial.forEach(pintarSobre); }
-      else if (d.tipo === 'estado') pintarEstado(d);
-      else if (d.tipo === 'mensaje') pintarSobre(d);
-    };
-    ws.onclose = () => { estado.textContent = 'Sin conexión con el puente; reintentando…'; setTimeout(conectar, 2000); };
-  }
-  conectar();
-</script>
+  <!-- Datos en directo de la vuelta -->
+  <section class="sec band" id="datos" aria-labelledby="h-datos" hidden>
+    <div class="wrap" id="datos-in"></div>
+  </section>
+
+  <!-- Mensajes recibidos y avisos -->
+  <section class="sec" aria-labelledby="h-msgs">
+    <div class="wrap" id="mensajes-in"></div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>motorbits-pitwall · Práctica 4 de SETR · URJC · equipo 12</span>
+    <span>Datos en directo del puente; al reiniciarlo se vacía la sesión.</span>
+  </div>
+</footer>
+
 </body>
 </html>

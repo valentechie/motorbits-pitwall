@@ -1,0 +1,223 @@
+// node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { analizar, GRACIA_VISIBLE_MS } from '../web/js/vuelta.js';
+import * as vistas from '../web/js/vistas.js';
+
+const T0 = Date.UTC(2026, 11, 19, 17, 42, 4, 786);  // START_LAP de la vuelta de ejemplo
+let n = 0;
+
+const ok = (t, action, extra = {}) => ({
+  n: ++n, recibido_en: T0 + t, topic: '/SETR/2026/12/', valido: true, errores: [],
+  msg: { team_name: 'MotorBits', id: '12', action, ...extra },
+  raw: JSON.stringify({ team_name: 'MotorBits', id: '12', action, ...extra }),
+});
+const malo = (t, raw, errores, msg = null) => ({
+  n: ++n, recibido_en: T0 + t, topic: '/SETR/2026/12/', valido: false, errores, msg, raw,
+});
+const ping = (t) => ok(t, 'PING', { time: t });
+
+// La vuelta 4 de la maqueta: 2 búsquedas, PING de los 16 s perdido
+function vueltaMaqueta() {
+  return [
+    ok(0, 'START_LAP'), ping(8), ping(4001),
+    ok(6874, 'LINE_LOST'), ok(6876, 'INIT_LINE_SEARCH'),
+    ping(8002), ok(8102, 'STOP_LINE_SEARCH'), ok(8104, 'LINE_FOUND'),
+    ping(12000),
+    ok(17391, 'LINE_LOST'), ok(17393, 'INIT_LINE_SEARCH'),
+    ok(19020, 'STOP_LINE_SEARCH'), ok(19022, 'LINE_FOUND'),
+    ping(20001), ping(24002),
+    ok(26405, 'OBSTACLE_DETECTED', { distance: 11 }),
+    ok(26418, 'END_LAP', { time: 26418 }),
+    ok(26431, 'VISIBLE_LINE', { value: 86.12 }),
+  ];
+}
+
+const cerca = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+
+test('vuelta completa: tiempos, búsquedas y PING como en la maqueta', () => {
+  const an = analizar(vueltaMaqueta(), T0 + 40000);
+  assert.equal(an.vueltas.length, 1);
+  const v = an.actual;
+  assert.equal(v.estado, 'terminada');
+  cerca(v.tiempo, 26.418);
+  assert.equal(v.duracion, 26.418);
+  assert.equal(v.visible, 86.12);
+  assert.equal(v.obstaculo.distance, 11);
+  cerca(v.obstaculo.t, 26.405);
+  assert.equal(v.validos, 18);
+
+  assert.equal(v.busquedas.length, 2);
+  cerca(v.busquedas[0].dur, 1.226);
+  cerca(v.busquedas[0].tolerancia, 0.302);
+  cerca(v.busquedas[0].total, 1.528);
+  cerca(v.busquedas[1].dur, 1.627);
+  cerca(v.tiempoBuscando, 2.853);
+  cerca(v.peorBusqueda, 1.929);
+
+  assert.equal(v.pingsEsperados, 7);
+  assert.deepEqual(v.pingsPerdidos, [{ slot: 4, t: 16 }]);
+  cerca(v.intervalos.reduce((a, b) => a + b) / v.intervalos.length, 4.7988);  // ≈ 4,80 s
+  assert.equal(an.mejor, v);
+
+  assert.equal(an.avisos.length, 1);
+  assert.equal(an.avisos[0].nivel, 'alta');
+  assert.equal(an.avisos[0].titulo, 'PING perdido en la vuelta 1.');
+  assert.equal(an.avisos[0].hora, T0 + 17000);
+  assert.match(an.avisos[0].texto, /el siguiente llegó a los 20,001 s, 8,00 s después del anterior/);
+});
+
+test('reloj del coche: una vuelta acelerada ×50 se ve con los tiempos del coche', () => {
+  // mismo contenido que la maqueta, pero recibido 50 veces más rápido (simulador --velocidad 50)
+  const rapida = vueltaMaqueta().map(x => ({ ...x, recibido_en: T0 + (x.recibido_en - T0) / 50 }));
+  const v = analizar(rapida, T0 + 2000).actual;
+  assert.equal(v.estado, 'terminada');
+  cerca(v.pendiente, 50, 1e-3);
+  cerca(v.busquedas[0].ini, 6.876, 1e-3);
+  cerca(v.busquedas[1].dur, 1.627, 1e-3);
+  cerca(v.obstaculo.t, 26.405, 1e-3);
+  cerca(v.fin, 26.431, 1e-3);  // hasta el VISIBLE_LINE, 13 ms después del END_LAP
+  assert.deepEqual(v.pingsPerdidos, [{ slot: 4, t: 16 }]);
+  cerca(v.t(T0 + 8102 / 50), 8.102, 1e-3);
+  cerca(v.aPared(8.102), T0 + 8102 / 50, 1e-3);
+});
+
+test('reloj del coche: el retraso de red no mueve los PING', () => {
+  const sobres = vueltaMaqueta().map(x => x.msg.action === 'PING' ? { ...x, recibido_en: x.recibido_en + 120 } : x);
+  const v = analizar(sobres, T0 + 40000).actual;
+  assert.deepEqual(v.pings.map(p => p.t), [0.008, 4.001, 8.002, 12, 20.001, 24.002]);
+});
+
+test('inválidos fuera de vuelta: no abren vuelta y generan aviso medio', () => {
+  const sobres = [
+    malo(-7000, '{"team_name": "MotorBits", "id": 12, "action": "START_LAP"}',
+         ['id: 12 no es de tipo «string»'], { team_name: 'MotorBits', id: 12, action: 'START_LAP' }),
+    ...vueltaMaqueta(),
+    malo(29000, 'prueba', ['no es JSON: carácter inesperado en la posición 0']),
+  ];
+  const an = analizar(sobres, T0 + 40000);
+  assert.equal(an.vueltas.length, 1);
+  assert.deepEqual(an.bloques.map(b => b.tipo), ['fuera', 'vuelta', 'fuera']);
+  assert.equal(an.invalidos, 2);
+  const titulos = an.avisos.map(a => a.titulo);
+  assert.deepEqual(titulos, ['Payload descartado.', 'PING perdido en la vuelta 1.', 'START_LAP inválido.']);
+  assert.match(an.avisos[2].texto, /no abrió ninguna vuelta/);
+});
+
+test('inválido dentro de la vuelta: se queda en la vuelta', () => {
+  const sobres = vueltaMaqueta();
+  sobres.splice(3, 0, malo(5000, '{"action":"LINE_LOST","time":5}', ['sobra el campo «time» en LINE_LOST'], { action: 'LINE_LOST', time: 5 }));
+  const an = analizar(sobres, T0 + 40000);
+  assert.equal(an.actual.invalidos.length, 1);
+  assert.ok(an.avisos.some(a => a.titulo === 'Mensaje inválido en la vuelta 1.'));
+});
+
+test('VISIBLE_LINE dentro de la gracia es de la vuelta; lo que llega después, fuera', () => {
+  const base = vueltaMaqueta().slice(0, -1);  // sin VISIBLE_LINE
+  const tarde = analizar([...base, ok(26418 + GRACIA_VISIBLE_MS + 500, 'VISIBLE_LINE', { value: 80 })], T0 + 40000);
+  assert.equal(tarde.actual.visible, null);
+  assert.equal(tarde.bloques[1].tipo, 'fuera');
+  assert.ok(tarde.avisos.some(a => a.titulo === 'Vuelta 1 sin VISIBLE_LINE.'));
+  assert.ok(tarde.avisos.some(a => a.titulo === 'VISIBLE_LINE fuera de vuelta.'));
+
+  const pingTrasEnd = analizar([...vueltaMaqueta(), ping(28000)], T0 + 40000);
+  assert.equal(pingTrasEnd.bloques[1].tipo, 'fuera');
+});
+
+test('max_time: la búsqueda no termina, el coche para sin END_LAP y siguen los PING', () => {
+  const sobres = [ok(0, 'START_LAP'), ping(2), ok(4108, 'LINE_LOST'), ok(4110, 'INIT_LINE_SEARCH'),
+    ping(4001), ok(5052, 'STOP_LINE_SEARCH'), ok(5054, 'LINE_FOUND'), ping(8001),
+    ok(9720, 'LINE_LOST'), ok(9722, 'INIT_LINE_SEARCH')];
+  for (let t = 12000; t <= 40000; t += 4000) sobres.push(ping(t + 3));
+  const an = analizar(sobres, T0 + 60000);
+  const v = an.actual;
+  assert.equal(v.estado, 'max_time');
+  cerca(v.parada, 9.72 - 0.3 + 5);
+  assert.equal(v.duracion, v.parada);
+  assert.equal(v.busquedas[1].abierta, true);
+  cerca(v.busquedas[1].total, 5);
+  assert.deepEqual(v.pingsPerdidos, []);
+  assert.ok(an.avisos.some(a => a.nivel === 'alta' && a.titulo === 'Vuelta 1 sin END_LAP.'));
+  assert.equal(an.mejor, null);
+});
+
+test('vuelta en curso: el tiempo avanza con la hora y los PING se esperan con margen', () => {
+  const sobres = [ok(0, 'START_LAP'), ping(3), ping(4002)];
+  let an = analizar(sobres, T0 + 8500);  // el de 8000 aún está dentro del margen
+  assert.equal(an.actual.estado, 'en_curso');
+  cerca(an.actual.duracion, 8.5);
+  assert.equal(an.actual.pingsPerdidos.length, 0);
+
+  an = analizar(sobres, T0 + 9500);
+  assert.deepEqual(an.actual.pingsPerdidos, [{ slot: 2, t: 8 }]);
+});
+
+test('búsqueda abierta en curso aún no es max_time', () => {
+  const sobres = [ok(0, 'START_LAP'), ping(1), ok(3000, 'LINE_LOST'), ok(3002, 'INIT_LINE_SEARCH'), ping(4001)];
+  const an = analizar(sobres, T0 + 6000);
+  assert.equal(an.actual.estado, 'en_curso');
+  cerca(an.actual.busquedas[0].fin, 6);
+});
+
+test('silencio: vuelta abierta sin mensajes durante 12 s', () => {
+  const an = analizar([ok(0, 'START_LAP'), ping(5)], T0 + 20000);
+  assert.equal(an.actual.estado, 'silencio');
+  assert.ok(an.avisos.some(a => a.titulo === 'Vuelta 1: el coche no habla.'));
+});
+
+test('START_LAP sin END_LAP de la anterior: la anterior queda sin END_LAP', () => {
+  const an = analizar([ok(0, 'START_LAP'), ping(1), ok(5000, 'START_LAP'), ping(5002)], T0 + 6000);
+  assert.deepEqual(an.vueltas.map(v => v.estado), ['sin_end_lap', 'en_curso']);
+  assert.ok(an.avisos.some(a => a.titulo === 'Vuelta 1 sin END_LAP.'));
+});
+
+test('sin datos', () => {
+  const an = analizar([], T0);
+  assert.equal(an.actual, null);
+  assert.deepEqual(an.avisos, []);
+});
+
+// ---------------------------------------------------------------- vistas (solo cadenas, sin DOM)
+
+test('vistas: formato español', () => {
+  assert.equal(vistas.fmt(-0.912), '−0,912');
+  assert.equal(vistas.fmt(86.12, 2), '86,12');
+  assert.equal(vistas.datos({ team_name: 'MotorBits', id: '12', action: 'PING', time: 8 }), 'time 8');
+  assert.equal(vistas.datos({ team_name: 'MotorBits', id: '12', action: 'LINE_LOST' }), '—');
+});
+
+test('vistas: se pintan todos los escenarios sin errores', () => {
+  const escenarios = [
+    [[], T0],
+    [vueltaMaqueta(), T0 + 40000],
+    [[ok(0, 'START_LAP'), ping(3), ok(3000, 'LINE_LOST'), ok(3002, 'INIT_LINE_SEARCH')], T0 + 4500],
+    [[ok(0, 'START_LAP'), ping(2), ok(9720, 'LINE_LOST'), ok(9722, 'INIT_LINE_SEARCH'), ping(30000)], T0 + 31000],
+    [[ok(0, 'START_LAP')], T0 + 30000],
+  ];
+  for (const [sobres, ahora] of escenarios) {
+    const an = analizar(sobres, ahora);
+    const html = vistas.protagonista(an, ahora) + vistas.enDirecto(an) + vistas.mensajes(an) +
+      vistas.conexion({ puente: true, mqtt: 'conectado', broker: 'localhost:1883', topic: '/SETR/2026/12/' }, an, ahora);
+    assert.ok(!/NaN|undefined|Infinity/.test(html), html.match(/.{60}(NaN|undefined|Infinity).{20}/)?.[0]);
+  }
+});
+
+test('vistas: el contenido del payload se escapa', () => {
+  const an = analizar([malo(0, '<img src=x onerror=alert(1)>', ['no es JSON: carácter inesperado en la posición 0'])], T0 + 1000);
+  const html = vistas.mensajes(an);
+  assert.ok(!html.includes('<img'));
+  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  const conn = vistas.conexion({ puente: true, mqtt: 'desconectado', broker: '<b>x</b>', topic: 't', error: '<i>' }, an, T0);
+  assert.ok(!conn.includes('<b>x</b>') && !conn.includes('<i>'));
+});
+
+test('vistas: el texto del schema usa el nombre nuevo', () => {
+  assert.ok(vistas.mensajes(analizar([], T0)).includes('schema/messages.schema.json'));
+});
+
+test('vistas: empate con la mejor vuelta', () => {
+  const segunda = vueltaMaqueta().map(x => ({ ...x, recibido_en: x.recibido_en + 60000 }));
+  const an = analizar([...vueltaMaqueta(), ...segunda], T0 + 100000);
+  assert.match(vistas.protagonista(an, T0 + 100000), /Mismo tiempo que la vuelta 1, la mejor\./);
+});
