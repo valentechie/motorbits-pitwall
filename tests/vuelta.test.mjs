@@ -347,3 +347,35 @@ test('5b: el cronómetro enseña el PD de la vuelta', () => {
   const an = analizar(sobres, T0 + 40000);
   assert.match(vistas.protagonista(an, T0 + 40000), /PD de esta vuelta<\/dt><dd>Kp 190 · Kd 350/);
 });
+
+// ---------------------------------------------------------------- 5c: guardar en GitHub
+
+test('5c: bloque guardar según el estado', () => {
+  const ahora = T0 + 60000;
+  const v = resumenEjemplo({ id: 'g1', num: 4 });
+  const activo = { activo: true, repo: 'valentechie/motorbits-pitwall', motivo: null };
+
+  let html = vistas.guardar([v], activo, { guardando: null, error: null }, ahora);
+  assert.match(html, /La vuelta 4 aún no está en GitHub/);
+  assert.match(html, /data-guardar="g1">/);
+  assert.match(html, /valentechie\/motorbits-pitwall/);
+
+  html = vistas.guardar([v], { activo: false, repo: null, motivo: 'Añade GITHUB_TOKEN a .env y reinicia el puente.' },
+                        { guardando: null, error: null }, ahora);
+  assert.match(html, /data-guardar="g1" disabled>/);
+  assert.match(html, /Botón desactivado: Añade GITHUB_TOKEN/);
+
+  html = vistas.guardar([v], activo, { guardando: 'g1', error: null }, ahora);
+  assert.match(html, /disabled>.*Guardando…/s);
+
+  html = vistas.guardar([v], activo, { guardando: null, error: '<b>401</b>' }, ahora);
+  assert.match(html, /No se pudo guardar: &lt;b&gt;401&lt;\/b&gt;/);
+
+  const guardada = { ...v, issue: { numero: 12, url: 'https://github.com/o/r/issues/12', fecha: T0 + 50000 } };
+  html = vistas.guardar([guardada], activo, { guardando: null, error: null }, ahora);
+  assert.match(html, /ya está en GitHub/);
+  assert.match(html, /Ver Issue #12/);
+  assert.ok(!html.includes('data-guardar'));
+
+  assert.match(vistas.guardar([], activo, { guardando: null, error: null }, ahora), /Todavía no hay ninguna vuelta cerrada/);
+});

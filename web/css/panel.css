@@ -521,3 +521,23 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .pd-sim { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; min-height: 48px; }
 .pd-sim input { width: 18px; height: 18px; accent-color: var(--ink); }
 @media (max-width: 700px) { .pd-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* =====================================================================
+   6. Guardar
+   ===================================================================== */
+.save { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 40px clamp(40px, 6vw, 96px); align-items: end; }
+.save .duo { font-size: clamp(30px, 4.2vw, 50px); }
+.save .kv { margin-top: 0; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 26px; min-height: 50px; padding: 0 30px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 500; letter-spacing: -.01em;
+}
+.btn:hover { opacity: .86; }
+.btn svg { width: 18px; height: 18px; }
+.save-note { margin-top: 14px; font-size: 12px; color: var(--ink-2); }
+.save-note .num { color: var(--ink); }
+@media (max-width: 860px) { .save { grid-template-columns: minmax(0, 1fr); } .btn { width: 100%; } }
+.btn:disabled { opacity: .38; cursor: not-allowed; }
+.save-note.err { color: var(--accent-ink); font-weight: 600; }
+.save-note a { color: var(--ink); }

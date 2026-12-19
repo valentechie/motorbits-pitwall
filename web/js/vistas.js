@@ -787,3 +787,55 @@ export function ajustePD(g, ahora) {
     <p class="log-foot">${esc(pie)}</p>`;
   return { cabecera, cuerpo };
 }
+
+// ---------------------------------------------------------------- guardar en GitHub (5c)
+
+/**
+ * Bloque «Guardar»: la última vuelta cerrada y su botón.
+ * github = { activo, repo, motivo } (el token nunca llega aquí); ui = { guardando, error }
+ */
+export function guardar(vueltas, github, ui, ahora) {
+  const hoy = fechaHoy(ahora);
+  const ultima = [...vueltas].sort((a, b) => b.inicio - a.inicio)[0];
+  if (!ultima) {
+    return `<div class="wrap save"><h2 class="duo" id="h-save"><b>Guardar.</b> Todavía no hay ninguna vuelta cerrada.</h2>
+      <div><p class="save-note">Cada vuelta cerrada se puede guardar como Issue en GitHub.</p></div></div>`;
+  }
+  const v = ultima;
+  const titular = v.issue ? `La vuelta ${v.num} ya está en GitHub.` : `La vuelta ${v.num} aún no está en GitHub.`;
+  const resultado = v.estado === 'terminada' ? `${fmt(v.tiempo)} s` : 'sin END_LAP';
+  const kv = [
+    ['Repositorio', github && github.repo ? github.repo : '—'],
+    ['Vuelta', `${v.num} · ${cuando(v, hoy)}${v.origen === 'local' ? ' · simulada' : ''}`],
+    ['Resultado', `${resultado}, ${plural(v.perdidas, 'pérdida', 'pérdidas')}`],
+    ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
+    ['Contenido', `${plural(v.mensajes + v.invalidos, 'mensaje', 'mensajes')} · ${plural(v.avisos.length, 'aviso', 'avisos')}`],
+  ].map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
+
+  const icono = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11"/></svg>';
+  let boton;
+  if (v.issue) {
+    boton = `<a class="btn" href="${esc(v.issue.url)}" target="_blank" rel="noopener">Ver Issue #${esc(v.issue.numero)}</a>`;
+  } else {
+    const activo = github && github.activo && !ui.guardando;
+    boton = `<button class="btn" type="button" data-guardar="${esc(v.id)}"${activo ? '' : ' disabled'}>${icono}` +
+      `${ui.guardando === v.id ? 'Guardando…' : 'Guardar vuelta en GitHub'}</button>`;
+  }
+
+  let nota;
+  if (ui.error) {
+    nota = `<p class="save-note err" role="alert">No se pudo guardar: ${esc(ui.error)}</p>`;
+  } else if (!github || !github.activo) {
+    nota = `<p class="save-note">Botón desactivado: ${esc(github ? github.motivo : 'esperando al puente.')}</p>`;
+  } else {
+    const guardadas = vueltas.filter(x => x.issue).sort((a, b) => b.issue.fecha - a.issue.fecha);
+    nota = guardadas.length
+      ? `<p class="save-note">Último guardado: vuelta ${guardadas[0].num} · <a href="${esc(guardadas[0].issue.url)}" target="_blank" rel="noopener">#${esc(guardadas[0].issue.numero)}</a> · ${num(hora(guardadas[0].issue.fecha, false))}</p>`
+      : '<p class="save-note">Se crea un Issue con el resumen, el Kp/Kd, los avisos y los mensajes de la vuelta.</p>';
+  }
+
+  return `<div class="wrap save">
+      <h2 class="duo" id="h-save"><b>Guardar.</b> ${esc(titular)}</h2>
+      <div><dl class="kv">${kv}</dl>${boton}${nota}</div>
+    </div>`;
+}

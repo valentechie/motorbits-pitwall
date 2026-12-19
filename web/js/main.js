@@ -22,6 +22,8 @@ const estado = {
   sobres: [],
   vueltas: [],  // historial guardado por el puente (resúmenes)
   incluirSimuladas: false,
+  github: null,                             // { activo, repo, motivo }
+  guardado: { guardando: null, error: null },
   conn: { puente: false, mqtt: null, broker: null, topic: null, error: null },
 };
 
@@ -39,6 +41,7 @@ const el = {
   kd: document.getElementById('kd'),
   pdEstado: document.getElementById('pd-estado'),
   pdSim: document.getElementById('pd-sim'),
+  guardar: document.getElementById('guardar-in'),
 };
 
 // Solo se toca el DOM si el HTML cambia: así no se pierde la selección ni el scroll de la tabla
@@ -63,7 +66,28 @@ function repintar() {
   const pd = vistas.ajustePD(agruparPD(estado.vueltas, { incluirSimuladas: estado.incluirSimuladas }), ahora);
   poner(el.pdCabecera, pd.cabecera);
   poner(el.pdCuerpo, pd.cuerpo);
+  poner(el.guardar, vistas.guardar(estado.vueltas, estado.github, estado.guardado, ahora));
 }
+
+// ---------------------------------------------------------------- guardar en GitHub (5c)
+
+el.guardar.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-guardar]');
+  if (!b || b.disabled) return;
+  estado.guardado = { guardando: b.dataset.guardar, error: null };
+  repintar();
+  try {
+    const r = await fetch(`/api/vueltas/${encodeURIComponent(b.dataset.guardar)}/issue`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    const datos = await r.json();
+    if (!r.ok && r.status !== 409) throw new Error(datos.error || `error ${r.status}`);
+    estado.guardado = { guardando: null, error: null };  // la vuelta con su issue llega por el WebSocket
+  } catch (e) {
+    estado.guardado = { guardando: null, error: e.message };
+  }
+  repintar();
+});
 
 // ---------------------------------------------------------------- PD activo (5b)
 
@@ -142,6 +166,7 @@ conectar({
     estado.sobres = hola.historial;
     estado.vueltas = hola.vueltas || [];
     if (hola.pd) { mostrarPd(hola.pd); avisoPd(AYUDA_PD); }
+    estado.github = hola.github || null;
     estado.conn = { ...hola.estado, puente: true };
     repintar();
   },

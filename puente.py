@@ -7,6 +7,7 @@
 - Sirve la carpeta web/ en http://127.0.0.1:8000.
 - Cierra las vueltas y guarda su resumen en data/vueltas.json (historial).
 - Guarda el Kp/Kd activo (data/pd.json) y lo asigna a cada vuelta en su START_LAP.
+- Crea un Issue en GitHub con el resumen de una vuelta (el token no sale del puente).
 
 La configuración (broker, puerto, topic) se lee de .env; ver .env.example.
 
@@ -22,7 +23,7 @@ import math
 import os
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ import aiomqtt
 from aiohttp import WSMsgType, web
 from dotenv import load_dotenv
 
+from pitwall import github
 from pitwall.validacion import validar
 from pitwall.vueltas import Almacen, Seguimiento, escribir_json, leer_json, sin_sobres
 
@@ -58,6 +60,9 @@ class Config:
     http_port: int
     registro_dir: Path | None  # None: no se guarda nada en disco
     vueltas_archivo: Path | None = None  # None: el historial solo vive en memoria
+    github_token: str | None = field(default=None, repr=False)  # nunca en logs ni en la web
+    github_repo: str | None = None
+    github_api: str = github.API_POR_DEFECTO
 
 
 def leer_config(entorno: dict[str, str]) -> Config:
@@ -75,6 +80,9 @@ def leer_config(entorno: dict[str, str]) -> Config:
             raise ErrorConfig(f"{nombre} fuera de rango: {n}")
         return n
 
+    repo = entorno.get("GITHUB_REPO") or None
+    if repo and not github.REPO_VALIDO.match(repo):
+        raise ErrorConfig(f"GITHUB_REPO debe ser usuario/repositorio, no {repo!r}")
     registro = entorno.get("REGISTRO_DIR", "data")
     vueltas = entorno.get("VUELTAS_ARCHIVO", "data/vueltas.json")
     return Config(
@@ -85,6 +93,9 @@ def leer_config(entorno: dict[str, str]) -> Config:
         http_port=puerto("HTTP_PORT", "8000"),
         registro_dir=(RAIZ / registro) if registro else None,
         vueltas_archivo=(RAIZ / vueltas) if vueltas else None,
+        github_token=entorno.get("GITHUB_TOKEN") or None,
+        github_repo=repo,
+        github_api=entorno.get("GITHUB_API_URL") or github.API_POR_DEFECTO,
     )
 
 
@@ -162,6 +173,15 @@ class Puente:
         if self.ruta_pd:
             self.pd = leer_json(self.ruta_pd, self.pd, lambda d: isinstance(d, dict) and validar_pd(d) is None)
         self.seguimiento = Seguimiento(self.almacen.contar_del_dia, lambda: dict(self.pd), origen)
+        self.guardando: set[str] = set()  # vueltas con un Issue en camino (evita el doble clic)
+        if not config.github_token:
+            motivo = "Añade GITHUB_TOKEN a .env y reinicia el puente."
+        elif not config.github_repo:
+            motivo = "Añade GITHUB_REPO=usuario/repositorio a .env y reinicia el puente."
+        else:
+            motivo = None
+        # lo único de GitHub que ve la web: nunca el token
+        self.github = {"activo": motivo is None, "repo": config.github_repo, "motivo": motivo}
         self.estado: dict[str, Any] = {
             "tipo": "estado",
             "mqtt": "conectando",
@@ -247,7 +267,8 @@ class Puente:
         await ws.prepare(request)
         await ws.send_str(json.dumps(
             {"tipo": "hola", "estado": self.estado, "historial": list(self.historial),
-             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas], "pd": self.pd},
+             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas], "pd": self.pd,
+             "github": self.github},
             ensure_ascii=False,
         ))
         self.clientes.add(ws)
@@ -274,9 +295,41 @@ class Puente:
         await self.difundir({"tipo": "pd", **self.pd})
         return web.json_response(self.pd)
 
+    async def api_issue(self, request: web.Request) -> web.Response:
+        """POST /api/vueltas/{id}/issue: crea el Issue de una vuelta guardada (una sola vez)."""
+        _, error = await leer_peticion(request)
+        if error:
+            return error
+        if not self.github["activo"]:
+            return web.json_response({"error": self.github["motivo"]}, status=503)
+        id_ = request.match_info["id"]
+        vuelta = self.almacen.buscar(id_)
+        if vuelta is None:
+            return web.json_response({"error": "vuelta no encontrada"}, status=404)
+        if vuelta.get("issue"):
+            return web.json_response({"error": "esta vuelta ya está en GitHub", "issue": vuelta["issue"]}, status=409)
+        if id_ in self.guardando:
+            return web.json_response({"error": "ya se está guardando"}, status=409)
+        self.guardando.add(id_)
+        try:
+            c = self.config
+            issue = await github.crear_issue(c.github_api, c.github_repo, c.github_token,
+                                             github.titulo(vuelta), github.cuerpo(vuelta))
+        except github.ErrorGitHub as e:
+            log.warning("no se pudo crear el Issue de la vuelta %s: %s", vuelta["num"], e)
+            return web.json_response({"error": str(e)}, status=502)
+        finally:
+            self.guardando.discard(id_)
+        issue["fecha"] = round(time.time() * 1000)
+        self.almacen.actualizar(id_, {"issue": issue})
+        log.info("vuelta %s guardada en GitHub: Issue #%s", vuelta["num"], issue["numero"])
+        await self.difundir({"tipo": "vuelta", "vuelta": sin_sobres(vuelta)})
+        return web.json_response({"issue": issue})
+
     def crear_app(self) -> web.Application:
         app = web.Application()
         app.router.add_post("/api/pd", self.api_pd)
+        app.router.add_post("/api/vueltas/{id}/issue", self.api_issue)
 
         async def indice(_request: web.Request) -> web.StreamResponse:
             return web.FileResponse(WEB_DIR / "index.html")
