@@ -1,0 +1,22 @@
+{"payload": "prueba", "error": "no es JSON: carácter inesperado en la posición 0"}
+{"payload": "", "error": "no es JSON: carácter inesperado en la posición 0"}
+{"payload": "{\"team_name\":\"MotorBits\"", "error": "no es JSON: JSON mal formado en la posición 24"}
+{"payload": "[1,2]", "error": "el mensaje no es un objeto JSON"}
+{"payload": "{\"team_name\": \"MotorBits\", \"id\": 12, \"action\": \"START_LAP\"}", "error": "id: 12 no es de tipo «string»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\"}", "error": "falta el campo «action»"}
+{"payload": "{\"team_name\":\"Otros\",\"id\":\"12\",\"action\":\"START_LAP\"}", "error": "team_name: \"Otros\" debería ser \"MotorBits\""}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"7\",\"action\":\"START_LAP\"}", "error": "id: \"7\" debería ser \"12\""}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"READY\"}", "error": "action: \"READY\" no es una acción conocida"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\"}", "error": "falta el campo «time»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"END_LAP\"}", "error": "falta el campo «time»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"OBSTACLE_DETECTED\"}", "error": "falta el campo «distance»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"VISIBLE_LINE\"}", "error": "falta el campo «value»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":\"4000\"}", "error": "time: \"4000\" no es de tipo «entero»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":4000.5}", "error": "time: 4000.5 no es de tipo «entero»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":-1}", "error": "time: -1 es menor que 0"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"VISIBLE_LINE\",\"value\":120.5}", "error": "value: 120.5 es mayor que 100"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"LINE_LOST\",\"time\":5}", "error": "sobra el campo «time» en LINE_LOST"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":5,\"distance\":3}", "error": "sobra el campo «distance» en PING"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"START_LAP\",\"foo\":1}", "error": "campo no permitido «foo»"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":NaN}", "error": "no es JSON: NaN no es un valor JSON válido"}
+{"payload": "{\"team_name\":\"MotorBits\",\"id\":\"12\",\"action\":\"PING\",\"time\":true}", "error": "time: true no es de tipo «entero»"}

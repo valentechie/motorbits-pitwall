@@ -1,0 +1,13 @@
+{"team_name":"MotorBits","id":"12","action":"START_LAP"}
+{"team_name":"MotorBits","id":"12","action":"PING","time":0}
+{"team_name":"MotorBits","id":"12","action":"PING","time":8}
+{"team_name":"MotorBits","id":"12","action":"PING","time":4001}
+{"team_name":"MotorBits","id":"12","action":"LINE_LOST"}
+{"team_name":"MotorBits","id":"12","action":"INIT_LINE_SEARCH"}
+{"team_name":"MotorBits","id":"12","action":"STOP_LINE_SEARCH"}
+{"team_name":"MotorBits","id":"12","action":"LINE_FOUND"}
+{"team_name":"MotorBits","id":"12","action":"OBSTACLE_DETECTED","distance":11}
+{"team_name":"MotorBits","id":"12","action":"END_LAP","time":26418}
+{"team_name":"MotorBits","id":"12","action":"VISIBLE_LINE","value":86.12}
+{"team_name":"MotorBits","id":"12","action":"VISIBLE_LINE","value":100.00}
+{"team_name": "MotorBits", "id": "12", "action": "VISIBLE_LINE", "value": 0}

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://motorbits-pitwall/schema/messages.schema.json",
+  "title": "Mensaje MQTT del coche MotorBits",
+  "description": "Formato que publica P4_esp32.ino (json_header, publish_int, publish_float). Todos los mensajes llevan team_name, id y action; algunas acciones añaden un campo más.",
+  "type": "object",
+  "required": ["team_name", "id", "action"],
+  "properties": {
+    "team_name": { "type": "string", "const": "MotorBits" },
+    "id": { "type": "string", "const": "12" },
+    "action": {
+      "type": "string",
+      "enum": [
+        "START_LAP",
+        "END_LAP",
+        "OBSTACLE_DETECTED",
+        "LINE_LOST",
+        "PING",
+        "INIT_LINE_SEARCH",
+        "STOP_LINE_SEARCH",
+        "LINE_FOUND",
+        "VISIBLE_LINE"
+      ]
+    },
+    "time": {
+      "description": "ms desde START_LAP (PING, END_LAP)",
+      "type": "integer",
+      "minimum": 0
+    },
+    "distance": {
+      "description": "cm medidos con el coche parado (OBSTACLE_DETECTED)",
+      "type": "integer",
+      "minimum": 0
+    },
+    "value": {
+      "description": "% de lecturas con línea durante la vuelta (VISIBLE_LINE)",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "enum": ["PING", "END_LAP"] } }, "required": ["action"] },
+      "then": {
+        "required": ["time"],
+        "properties": { "distance": false, "value": false }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "OBSTACLE_DETECTED" } }, "required": ["action"] },
+      "then": {
+        "required": ["distance"],
+        "properties": { "time": false, "value": false }
+      }
+    },
+    {
+      "if": { "properties": { "action": { "const": "VISIBLE_LINE" } }, "required": ["action"] },
+      "then": {
+        "required": ["value"],
+        "properties": { "time": false, "distance": false }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": ["START_LAP", "LINE_LOST", "INIT_LINE_SEARCH", "STOP_LINE_SEARCH", "LINE_FOUND"]
+          }
+        },
+        "required": ["action"]
+      },
+      "then": {
+        "properties": { "time": false, "distance": false, "value": false }
+      }
+    }
+  ]
+}
