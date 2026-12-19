@@ -5,12 +5,13 @@
 //   estado   cuando cambia la conexión MQTT: { mqtt, broker, topic, error }
 //   mensaje  un sobre por cada mensaje MQTT recibido
 //   vuelta   el resumen de una vuelta cerrada (o actualizada) del historial
+//   pd       el Kp/Kd activo ha cambiado: { kp, kd }
 
 const REINTENTO_MIN_MS = 1000;
 const REINTENTO_MAX_MS = 15000;
 
 /**
- * conectar({ alAbrir(hola), alEstado(estado), alMensaje(sobre), alVuelta(resumen), alCerrar() })
+ * conectar({ alAbrir(hola), alEstado(estado), alMensaje(sobre), alVuelta(resumen), alPd(pd), alCerrar() })
  */
 export function conectar(callbacks) {
   let espera = REINTENTO_MIN_MS;
@@ -35,6 +36,8 @@ export function conectar(callbacks) {
         callbacks.alMensaje(d);
       } else if (d.tipo === 'vuelta') {
         callbacks.alVuelta(d.vuelta);
+      } else if (d.tipo === 'pd') {
+        callbacks.alPd({ kp: d.kp, kd: d.kd });
       }
     });
 

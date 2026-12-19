@@ -326,3 +326,56 @@ export function analizar(sobres, ahora) {
     invalidos: sobres.filter(s => !s.valido).length,
   };
 }
+
+// ---------------------------------------------------------------- ajuste del PD (5b)
+
+const ms = (x) => Math.round(x * 1000);  // comparar tiempos al milisegundo
+
+/**
+ * Agrupa las vueltas guardadas por combinación Kp/Kd y marca la mejor: menor tiempo
+ * medio entre las que tienen al menos 2 vueltas completas; si empatan, menos pérdidas
+ * medias; si aún empatan, se marcan todas como empatadas. No propone valores nuevos.
+ */
+export function agruparPD(resumenes, { incluirSimuladas = false } = {}) {
+  const simuladas = resumenes.filter(v => v.origen === 'local').length;
+  const usadas = resumenes.filter(v => incluirSimuladas || v.origen !== 'local');
+  const sinPD = usadas.filter(v => v.kp === null || v.kd === null || v.kp === undefined || v.kd === undefined).length;
+
+  const grupos = new Map();
+  for (const v of usadas) {
+    if (v.kp === null || v.kd === null || v.kp === undefined || v.kd === undefined) continue;
+    const clave = `${v.kp}|${v.kd}`;
+    if (!grupos.has(clave)) grupos.set(clave, { clave, kp: v.kp, kd: v.kd, lista: [] });
+    grupos.get(clave).lista.push(v);
+  }
+
+  const combos = [...grupos.values()].map(g => {
+    const completas = g.lista.filter(v => v.estado === 'terminada');
+    const media = (f) => completas.length ? completas.reduce((a, v) => a + f(v), 0) / completas.length : null;
+    return {
+      clave: g.clave, kp: g.kp, kd: g.kd,
+      vueltas: g.lista,
+      completas: completas.length,
+      incompletas: g.lista.length - completas.length,
+      mejor: completas.length ? Math.min(...completas.map(v => v.tiempo)) : null,
+      media: media(v => v.tiempo),
+      perdidasMedias: media(v => v.perdidas),
+      cumple: completas.length >= 2,
+    };
+  }).sort((a, b) => a.kp - b.kp || a.kd - b.kd);
+
+  const candidatas = combos.filter(c => c.cumple);
+  let mejores = [];
+  if (candidatas.length) {
+    const minMedia = Math.min(...candidatas.map(c => ms(c.media)));
+    const porMedia = candidatas.filter(c => ms(c.media) === minMedia);
+    const minPerdidas = Math.min(...porMedia.map(c => Math.round(c.perdidasMedias * 1000)));
+    mejores = porMedia.filter(c => Math.round(c.perdidasMedias * 1000) === minPerdidas);
+  }
+  let estado = 'ok';
+  if (!combos.length) estado = 'vacio';
+  else if (!candidatas.length) estado = 'faltan';
+  else if (mejores.length > 1) estado = 'empate';
+
+  return { combos, mejores, estado, cumplen: candidatas.length, simuladas, incluirSimuladas, sinPD };
+}

@@ -431,3 +431,93 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .lap footer .num { color: var(--ink); }
 .lap footer a { color: var(--ink); }
 .lap .sim { color: var(--ink-2); font-weight: 400; }
+
+/* Casillas Kp / Kd (en la maqueta, en el cronómetro) */
+.pd-now { margin-top: 24px; }
+.pd-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.pd-in label {
+  display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; cursor: text;
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card);
+}
+.pd-in label:focus-within { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.pd-in span { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pd-in input {
+  flex: 1; width: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink);
+  font: 500 17px var(--mono); text-align: right; -moz-appearance: textfield; appearance: textfield;
+}
+.pd-in input::-webkit-inner-spin-button, .pd-in input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pd-hint { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+
+/* =====================================================================
+   Ajuste del PD
+   ===================================================================== */
+.pd-top {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: clamp(36px, 5vw, 80px); align-items: start; margin-bottom: clamp(48px, 6vw, 80px);
+}
+.pd-pair {
+  margin-top: 26px; font-family: var(--mono); font-weight: 500; line-height: 1;
+  font-size: clamp(48px, 5vw, 72px); letter-spacing: -.045em; white-space: nowrap;
+}
+.pd-pair span { font: 600 .26em var(--font); letter-spacing: 0; color: var(--ink-2); margin-right: .4em; vertical-align: .9em; }
+.pd-pair span + span, .pd-pair b + span { margin-left: .9em; }
+.pd-pair b { font-weight: inherit; }
+.pd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; border-top: 1px solid var(--line); font-size: 13px; }
+.pd-stats > div { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.pd-stats > div:nth-child(odd) { padding-right: 16px; }
+.pd-stats dt { color: var(--ink-2); }
+.pd-stats dd { font: 500 17px var(--mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pd-rule { margin-top: 20px; font-size: 15px; color: var(--ink-2); }
+.pd-rule b { color: var(--ink); font-weight: 600; }
+.pd-why { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.pd-why .num { color: var(--ink); }
+
+/* Gráfica: tiempo medio por combinación (escala 0–36 s) */
+.pc { --dur: 36; position: relative; display: grid; grid-template-columns: 136px minmax(0, 1fr) 84px; margin-top: 14px; }
+.pc-grid { position: absolute; left: 136px; right: 84px; top: 0; bottom: 26px; pointer-events: none; }
+.pc-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); }
+.pc-k { grid-column: 1; align-self: center; padding-right: 12px; font: 13px var(--mono); white-space: nowrap; }
+.pc-k.best { font-weight: 600; }
+.pc-tr { grid-column: 2; position: relative; height: 54px; display: flex; align-items: center; }
+.pc-bar { height: 24px; width: calc(var(--d) / var(--dur) * 100%); border-radius: 0 4px 4px 0; background: var(--seg-2); }
+.pc-bar.best { background: var(--ink); }
+.pc-bar.ne { background: transparent; border: 1.5px dashed var(--ink-2); border-left: 0; }
+.pc-v { position: absolute; left: calc(var(--d) / var(--dur) * 100% + 10px); font: 13px var(--mono); white-space: nowrap; }
+.pc-v.best { font-weight: 600; }
+.pc-ax { grid-column: 2; position: relative; height: 26px; border-top: 1px solid var(--line); }
+.pc-ax span { position: absolute; top: 6px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
+.pc-ax span:first-child { transform: none; }
+.pd-chart .legend { padding-left: 136px; }
+.sw.best { background: var(--ink); }
+.sw.ok2 { background: var(--seg-2); }
+.sw.ne { background: transparent; border: 1.5px dashed var(--ink-2); }
+
+/* Tabla por combinación */
+.pd-scroll { overflow-x: auto; }
+.pd-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
+.pd-table th, .pd-table td { padding: 14px 0 14px 20px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
+.pd-table th:first-child { padding-left: 0; text-align: left; }
+.pd-table thead th:last-child { text-align: left; }
+.pd-table thead th { font-size: 11px; font-weight: 500; color: var(--ink-2); padding-block: 10px 8px; }
+.pd-table td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.pd-table tbody th { font: 500 14px var(--mono); }
+.pd-table tbody th small { display: block; margin-top: 3px; font: 400 12px var(--font); color: var(--ink-2); }
+.pd-table td.st { text-align: left; font-family: var(--font); color: var(--ink-2); }
+.pd-table td.hi { color: var(--accent-ink); font-weight: 600; }
+.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); }
+.tag-best { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 1020px) { .pd-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .pc { grid-template-columns: 112px minmax(0, 1fr) 76px; }
+  .pc-grid { left: 112px; right: 76px; }
+  .pc-k { font-size: 12px; }
+  .pd-chart .legend { padding-left: 0; }
+}
+/* Formulario del PD activo y el interruptor de simuladas (no están en la maqueta) */
+.pd-form { display: grid; grid-template-columns: minmax(0, 420px) auto; gap: 12px 40px; align-items: end; margin-bottom: clamp(36px, 5vw, 64px); }
+.pd-form .pd-now { margin-top: 0; }
+.pd-hint.err { color: var(--accent-ink); font-weight: 600; }
+.pd-sim { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; min-height: 48px; }
+.pd-sim input { width: 18px; height: 18px; accent-color: var(--ink); }
+@media (max-width: 700px) { .pd-form { grid-template-columns: minmax(0, 1fr); } }

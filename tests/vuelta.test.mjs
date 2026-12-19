@@ -281,3 +281,69 @@ test('5a: historial con vueltas de varios días, MAX_TIME, simulada e issue', ()
   assert.ok(!/NaN|undefined/.test(html));
   assert.match(vistas.historial([], ahora), /Todavía no hay vueltas guardadas/);
 });
+
+// ---------------------------------------------------------------- 5b: ajuste del PD
+
+import { agruparPD } from '../web/js/vuelta.js';
+
+let idPd = 0;
+const lap = (kp, kd, tiempo, perdidas = 2, extra = {}) => resumenEjemplo({
+  id: `p${++idPd}`, num: idPd, kp, kd, tiempo, perdidas,
+  estado: tiempo === null ? 'max_time' : 'terminada', ...extra });
+
+test('5b: la mejor es la de menor tiempo medio con 2 o más completas', () => {
+  const g = agruparPD([
+    lap(150, 300, 32.517), lap(150, 300, 35.140),           // media 33,829, cumple
+    lap(170, 250, 31.072),                                  // una sola: no cumple
+    lap(170, 350, 29.884), lap(170, 350, 27.330),           // media 28,607, cumple -> mejor
+    lap(190, 350, 26.418), lap(190, 350, null),             // 1 completa + 1 incompleta
+  ]);
+  assert.equal(g.estado, 'ok');
+  assert.deepEqual(g.mejores.map(c => c.clave), ['170|350']);
+  const c190 = g.combos.find(c => c.clave === '190|350');
+  assert.deepEqual([c190.completas, c190.incompletas, c190.cumple, c190.media], [1, 1, false, 26.418]);
+  cerca(g.combos.find(c => c.clave === '170|350').media, 28.607);
+  assert.equal(g.cumplen, 2);
+
+  const { cabecera, cuerpo } = vistas.ajustePD(g, T0);
+  assert.match(cabecera, /Kp 170 y Kd 350, la mejor combinación hasta ahora/);
+  assert.match(cuerpo, /Kp 190 · Kd 350 tiene la vuelta más rápida/);
+  assert.match(cuerpo, /falta 1 vuelta completa/);
+  assert.match(cuerpo, /Mejor combinación<\/span>/);
+  assert.ok(!/NaN|undefined/.test(cabecera + cuerpo));
+});
+
+test('5b: empate en tiempo medio -> gana la de menos pérdidas; si siguen, empatadas', () => {
+  let g = agruparPD([lap(1, 1, 30, 3), lap(1, 1, 28, 3), lap(2, 2, 29, 1), lap(2, 2, 29, 2)]);
+  assert.deepEqual(g.mejores.map(c => c.clave), ['2|2']);
+  g = agruparPD([lap(1, 1, 30, 2), lap(1, 1, 28, 2), lap(2, 2, 29, 2), lap(2, 2, 29, 2)]);
+  assert.equal(g.estado, 'empate');
+  assert.equal(g.mejores.length, 2);
+  assert.match(vistas.ajustePD(g, T0).cabecera, /Empate entre Kp 1 · Kd 1 y Kp 2 · Kd 2/);
+});
+
+test('5b: sin datos suficientes lo dice y no elige nada', () => {
+  let g = agruparPD([lap(170, 350, 27), lap(190, 350, null), lap(190, 350, 26)]);
+  assert.equal(g.estado, 'faltan');
+  assert.deepEqual(g.mejores, []);
+  assert.match(vistas.ajustePD(g, T0).cabecera, /Faltan datos: ninguna combinación tiene 2 vueltas completas/);
+  g = agruparPD([]);
+  assert.equal(g.estado, 'vacio');
+  assert.match(vistas.ajustePD(g, T0).cabecera, /Todavía no hay vueltas con Kp y Kd/);
+});
+
+test('5b: simuladas y vueltas sin Kp/Kd', () => {
+  const vs = [lap(1, 1, 30, 2, { origen: 'local' }), lap(1, 1, 31, 2, { origen: 'local' }), lap(null, null, 29)];
+  let g = agruparPD(vs);
+  assert.deepEqual([g.estado, g.simuladas, g.sinPD], ['vacio', 2, 1]);
+  g = agruparPD(vs, { incluirSimuladas: true });
+  assert.equal(g.estado, 'ok');
+  assert.match(vistas.ajustePD(agruparPD([...vs, lap(2, 2, 30)]), T0).cuerpo, /2 vueltas simuladas no cuentan/);
+});
+
+test('5b: el cronómetro enseña el PD de la vuelta', () => {
+  const sobres = vueltaMaqueta();
+  sobres[0] = { ...sobres[0], vuelta: { id: 'x', num: 4, kp: 190, kd: 350, origen: 'broker' } };
+  const an = analizar(sobres, T0 + 40000);
+  assert.match(vistas.protagonista(an, T0 + 40000), /PD de esta vuelta<\/dt><dd>Kp 190 · Kd 350/);
+});

@@ -1,7 +1,7 @@
 // Arranque del panel: tema, conexión con el puente y repintado.
 
 import { conectar } from './conexion.js';
-import { analizar } from './vuelta.js';
+import { analizar, agruparPD } from './vuelta.js';
 import * as vistas from './vistas.js';
 
 // ---------------------------------------------------------------- tema (igual que la maqueta)
@@ -21,6 +21,7 @@ pintarTema();
 const estado = {
   sobres: [],
   vueltas: [],  // historial guardado por el puente (resúmenes)
+  incluirSimuladas: false,
   conn: { puente: false, mqtt: null, broker: null, topic: null, error: null },
 };
 
@@ -31,6 +32,13 @@ const el = {
   datosIn: document.getElementById('datos-in'),
   mensajes: document.getElementById('mensajes-in'),
   historial: document.getElementById('historial-in'),
+  pdCabecera: document.getElementById('pd-cabecera'),
+  pdCuerpo: document.getElementById('pd-cuerpo'),
+  pdForm: document.getElementById('pd-form'),
+  kp: document.getElementById('kp'),
+  kd: document.getElementById('kd'),
+  pdEstado: document.getElementById('pd-estado'),
+  pdSim: document.getElementById('pd-sim'),
 };
 
 // Solo se toca el DOM si el HTML cambia: así no se pierde la selección ni el scroll de la tabla
@@ -52,7 +60,58 @@ function repintar() {
   poner(el.datosIn, vistas.enDirecto(analisis));
   poner(el.mensajes, vistas.mensajes(analisis));
   poner(el.historial, vistas.historial(estado.vueltas, ahora));
+  const pd = vistas.ajustePD(agruparPD(estado.vueltas, { incluirSimuladas: estado.incluirSimuladas }), ahora);
+  poner(el.pdCabecera, pd.cabecera);
+  poner(el.pdCuerpo, pd.cuerpo);
 }
+
+// ---------------------------------------------------------------- PD activo (5b)
+
+const AYUDA_PD = el.pdEstado.textContent;
+
+function mostrarPd(pd) {
+  // no se pisa lo que se está escribiendo
+  if (document.activeElement !== el.kp) el.kp.value = pd.kp ?? '';
+  if (document.activeElement !== el.kd) el.kd.value = pd.kd ?? '';
+}
+
+function avisoPd(texto, error = false) {
+  el.pdEstado.textContent = texto;
+  el.pdEstado.classList.toggle('err', error);
+}
+
+async function enviarPd() {
+  const leer = (input) => (input.value.trim() === '' ? null : Number(input.value));
+  const pd = { kp: leer(el.kp), kd: leer(el.kd) };
+  if ([pd.kp, pd.kd].some(x => x !== null && (!Number.isFinite(x) || x < 0))) {
+    avisoPd('Kp y Kd deben ser números de 0 en adelante.', true);
+    return;
+  }
+  try {
+    const r = await fetch('/api/pd', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pd),
+    });
+    const datos = await r.json();
+    if (!r.ok) throw new Error(datos.error || `error ${r.status}`);
+    avisoPd(datos.kp === null || datos.kd === null
+      ? 'Sin Kp/Kd: las próximas vueltas no contarán en el ajuste.'
+      : `Guardado: Kp ${datos.kp} · Kd ${datos.kd} desde el próximo START_LAP.`);
+  } catch (e) {
+    avisoPd(`No se pudo guardar: ${e.message}`, true);
+  }
+}
+
+el.pdForm.addEventListener('submit', (ev) => { ev.preventDefault(); enviarPd(); });
+el.kp.addEventListener('change', enviarPd);
+el.kd.addEventListener('change', enviarPd);
+
+try { estado.incluirSimuladas = localStorage.getItem('pitwall-simuladas') === '1'; } catch (e) { /* modo privado */ }
+el.pdSim.checked = estado.incluirSimuladas;
+el.pdSim.addEventListener('change', () => {
+  estado.incluirSimuladas = el.pdSim.checked;
+  try { localStorage.setItem('pitwall-simuladas', estado.incluirSimuladas ? '1' : '0'); } catch (e) { /* modo privado */ }
+  repintar();
+});
 
 // Flechas del historial (el contenido se repinta, así que se escucha en la sección)
 el.historial.addEventListener('click', (ev) => {
@@ -82,6 +141,7 @@ conectar({
   alAbrir(hola) {
     estado.sobres = hola.historial;
     estado.vueltas = hola.vueltas || [];
+    if (hola.pd) { mostrarPd(hola.pd); avisoPd(AYUDA_PD); }
     estado.conn = { ...hola.estado, puente: true };
     repintar();
   },
@@ -98,6 +158,9 @@ conectar({
     if (i >= 0) estado.vueltas[i] = resumen;
     else estado.vueltas.push(resumen);
     repintar();
+  },
+  alPd(pd) {
+    mostrarPd(pd);
   },
   alCerrar() {
     estado.conn = { ...estado.conn, puente: false };

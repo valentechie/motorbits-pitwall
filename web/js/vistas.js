@@ -272,6 +272,7 @@ function cronometro(an) {
     ['END_LAP', v.end ? `time ${v.end.msg.time}` : '—'],
     [mejorAnterior ? `Vuelta ${mejorAnterior.num}` : 'Mejor anterior', mejorAnterior ? `${fmt(mejorAnterior.tiempo)} s` : '—'],
     ['Estado', ESTADOS[v.estado]],
+    ['PD de esta vuelta', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
   ].map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
 
   const etiqueta = v.estado === 'en_curso' ? 'Tiempo de vuelta · en directo' : 'Tiempo de vuelta';
@@ -659,4 +660,130 @@ export function historial(vueltas, ahora) {
       </div>
     </div>
     <div class="laps" tabindex="0" role="region" aria-label="Vueltas, de la más reciente a la más antigua">${tarjetas}</div>`;
+}
+
+// ---------------------------------------------------------------- ajuste del PD (5b)
+
+const combo = (c) => `Kp ${c.kp} · Kd ${c.kd}`;
+
+function origenCombo(c, hoy) {
+  // «17 dic · vuelta 3 y hoy · vueltas 1 y 2»
+  const porDia = new Map();
+  for (const v of [...c.vueltas].sort((a, b) => a.inicio - b.inicio)) {
+    if (!porDia.has(v.fecha)) porDia.set(v.fecha, []);
+    porDia.get(v.fecha).push(String(v.num));
+  }
+  return lista([...porDia.entries()].map(([f, nums]) => {
+    const d = diaDe(f);
+    const dia = f === hoy ? 'hoy' : `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+    return `${dia} · ${nums.length === 1 ? 'vuelta' : 'vueltas'} ${lista(nums)}`;
+  }));
+}
+
+/** Devuelve { cabecera, cuerpo } de la sección «Ajuste del PD». */
+export function ajustePD(g, ahora) {
+  const hoy = fechaHoy(ahora);
+  const n = g.combos.reduce((a, c) => a + c.vueltas.length, 0);
+  const notas = [];
+  if (g.simuladas && !g.incluirSimuladas) notas.push(`${plural(g.simuladas, 'simulada fuera', 'simuladas fuera')}`);
+  if (g.sinPD) notas.push(`${g.sinPD} sin Kp/Kd`);
+  const meta = `${plural(n, 'vuelta', 'vueltas')} en ${plural(g.combos.length, 'combinación', 'combinaciones')}` +
+    (notas.length ? ` · ${notas.join(' · ')}` : '');
+
+  let titular;
+  if (g.estado === 'vacio') titular = 'Todavía no hay vueltas con Kp y Kd.';
+  else if (g.estado === 'faltan') titular = 'Faltan datos: ninguna combinación tiene 2 vueltas completas.';
+  else if (g.estado === 'empate') titular = `Empate entre ${lista(g.mejores.map(combo))}.`;
+  else titular = `Kp ${g.mejores[0].kp} y Kd ${g.mejores[0].kd}, la mejor combinación hasta ahora.`;
+  const cabecera = `<div class="sec-head"><h2 class="duo" id="h-pd"><b>Ajuste del PD.</b> ${esc(titular)}</h2>
+    <p class="sec-meta">${esc(meta)}</p></div>`;
+
+  if (g.estado === 'vacio') {
+    return { cabecera, cuerpo: '<p class="empty">Escribe el Kp y el Kd antes de una vuelta: cada vuelta guarda los que estén activos en su START_LAP.</p>' };
+  }
+
+  const regla = '<p class="pd-rule"><b>Criterio:</b> menor tiempo medio entre las combinaciones con al menos 2 vueltas completas; si empatan, menos pérdidas medias.</p>';
+  const esMejor = (c) => g.mejores.includes(c);
+
+  // bloque izquierdo
+  let izquierda;
+  if (g.estado === 'faltan') {
+    izquierda = `<div class="col-head"><h3>Mejor combinación</h3><p>ninguna cumple el criterio</p></div>
+      <p class="pd-why">Hacen falta al menos 2 vueltas completas con la misma combinación para comparar medias.</p>${regla}`;
+  } else {
+    const m = g.mejores[0];
+    const pares = g.mejores.map(c => `<p class="pd-pair"><span>Kp</span><b>${esc(c.kp)}</b><span>Kd</span><b>${esc(c.kd)}</b></p>`).join('');
+    const stats = g.estado === 'empate' ? '' : `<dl class="pd-stats">
+        <div><dt>Tiempo medio</dt><dd>${fmt(m.media)} s</dd></div>
+        <div><dt>Mejor vuelta</dt><dd>${fmt(m.mejor)} s</dd></div>
+        <div><dt>Vueltas completas</dt><dd>${m.completas} de ${m.vueltas.length}</dd></div>
+        <div><dt>Pérdidas medias</dt><dd>${fmt(m.perdidasMedias, 1)}</dd></div>
+      </dl>`;
+    // ¿alguna combinación que no cumple tiene una vuelta más rápida?
+    const rapida = g.combos.filter(c => !c.cumple && c.mejor !== null && c.mejor < m.mejor).sort((a, b) => a.mejor - b.mejor)[0];
+    const porque = rapida
+      ? `<p class="pd-why">${esc(combo(rapida))} tiene la vuelta más rápida, ${num(fmt(rapida.mejor) + ' s')}, pero solo ${plural(rapida.completas, 'completa', 'completas')}${rapida.incompletas ? ` y ${plural(rapida.incompletas, 'incompleta', 'incompletas')}` : ''}.</p>` : '';
+    const empate = g.estado === 'empate'
+      ? `<p class="pd-why">Mismo tiempo medio (${num(fmt(m.media) + ' s')}) y mismas pérdidas medias (${fmt(m.perdidasMedias, 1)}): no se elige ninguna.</p>` : '';
+    izquierda = `<div class="col-head"><h3>${g.estado === 'empate' ? 'Combinaciones empatadas' : 'Mejor combinación'}</h3><p>${g.cumplen} de ${g.combos.length} cumplen el criterio</p></div>
+      ${pares}${stats}${empate}${regla}${porque}`;
+  }
+
+  // gráfica: tiempo medio por combinación (solo vueltas completas)
+  const conDatos = g.combos.filter(c => c.media !== null);
+  const escala = Math.max(36, Math.ceil(Math.max(0, ...conDatos.map(c => c.media)) / 6) * 6);
+  const marcas = [];
+  for (let t = 0; t <= escala; t += 6) marcas.push(t);
+  const filas = conDatos.map(c => {
+    const clase = esMejor(c) ? ' best' : c.cumple ? '' : ' ne';
+    const titulo = `${combo(c)}: media ${fmt(c.media)} s en ${plural(c.completas, 'vuelta completa', 'vueltas completas')}` +
+      (esMejor(c) ? '; mejor combinación' : c.cumple ? '' : '; no cumple el criterio');
+    return `<span class="pc-k${esMejor(c) ? ' best' : ''}">${esc(combo(c))}</span>
+      <div class="pc-tr" title="${esc(titulo)}"><i class="pc-bar${clase}" style="--d:${c.media.toFixed(3)}"></i><span class="pc-v${esMejor(c) ? ' best' : ''}" style="--d:${c.media.toFixed(3)}">${fmt(c.media)} s</span></div>`;
+  }).join('');
+  const grafica = conDatos.length === 0 ? '<p class="empty">Ninguna combinación tiene todavía una vuelta completa.</p>' : `
+    <div class="pc" style="--dur:${escala}">
+      <div class="pc-grid" aria-hidden="true">${marcas.map(t => `<i class="at" style="--t:${t}"></i>`).join('')}</div>
+      ${filas}
+      <div class="pc-ax" aria-hidden="true">${marcas.map((t, i) => `<span class="at" style="--t:${t}">${t}${i === marcas.length - 1 ? ' s' : ''}</span>`).join('')}</div>
+    </div>
+    <ul class="legend">
+      <li><span class="sw best"></span>Mejor combinación</li>
+      <li><span class="sw ok2"></span>Cumple el criterio</li>
+      <li><span class="sw ne"></span>Menos de 2 vueltas completas</li>
+    </ul>`;
+
+  // tabla
+  const filasTabla = g.combos.map(c => {
+    let criterio;
+    if (esMejor(c)) criterio = `<span class="tag-best">${g.estado === 'empate' ? 'Empatada' : 'Mejor combinación'}</span>`;
+    else if (c.cumple) criterio = 'cumple';
+    else criterio = `falta${2 - c.completas === 1 ? '' : 'n'} ${plural(2 - c.completas, 'vuelta completa', 'vueltas completas')}`;
+    const t = (x) => (x === null ? '—' : `${fmt(x)} s`);
+    return `<tr${esMejor(c) ? ' class="best"' : ''}>
+        <th scope="row">${esc(combo(c))}<small>${esc(origenCombo(c, hoy))}</small></th>
+        <td>${c.vueltas.length}</td><td>${t(c.mejor)}</td><td>${t(c.media)}</td>
+        <td>${c.perdidasMedias === null ? '—' : fmt(c.perdidasMedias, 1)}</td>
+        <td${c.incompletas ? ' class="hi"' : ''}>${c.incompletas}</td><td class="st">${criterio}</td></tr>`;
+  }).join('');
+
+  const pie = 'Incompleta: vuelta sin END_LAP. Cuenta en Vueltas e Incompletas, no en las medias.' +
+    (g.simuladas && !g.incluirSimuladas ? ` ${plural(g.simuladas, 'vuelta simulada no cuenta', 'vueltas simuladas no cuentan')}: activa «Incluir vueltas simuladas».` : '');
+
+  const cuerpo = `
+    <div class="pd-top">
+      <div class="pd-best">${izquierda}</div>
+      <figure class="pd-chart" aria-label="Tiempo medio por combinación">
+        <div class="col-head"><h3>Tiempo medio por combinación</h3><p>Vueltas completas, escala 0 a ${escala} s</p></div>
+        ${grafica}
+      </figure>
+    </div>
+    <div class="col-head"><h3>Vueltas por combinación</h3><p>Medias sobre vueltas completas</p></div>
+    <div class="pd-scroll"><table class="pd-table">
+      <thead><tr><th scope="col">Combinación</th><th scope="col">Vueltas</th><th scope="col">Mejor tiempo</th><th scope="col">Tiempo medio</th>
+        <th scope="col">Pérdidas medias</th><th scope="col">Incompletas</th><th scope="col">Criterio</th></tr></thead>
+      <tbody>${filasTabla}</tbody>
+    </table></div>
+    <p class="log-foot">${esc(pie)}</p>`;
+  return { cabecera, cuerpo };
 }

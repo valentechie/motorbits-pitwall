@@ -6,6 +6,7 @@
 - Reenvía los sobres a las páginas abiertas por WebSocket (/ws).
 - Sirve la carpeta web/ en http://127.0.0.1:8000.
 - Cierra las vueltas y guarda su resumen en data/vueltas.json (historial).
+- Guarda el Kp/Kd activo (data/pd.json) y lo asigna a cada vuelta en su START_LAP.
 
 La configuración (broker, puerto, topic) se lee de .env; ver .env.example.
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import time
 from collections import deque
@@ -29,7 +31,7 @@ from aiohttp import WSMsgType, web
 from dotenv import load_dotenv
 
 from pitwall.validacion import validar
-from pitwall.vueltas import Almacen, Seguimiento, sin_sobres
+from pitwall.vueltas import Almacen, Seguimiento, escribir_json, leer_json, sin_sobres
 
 RAIZ = Path(__file__).resolve().parent
 WEB_DIR = RAIZ / "web"
@@ -106,6 +108,44 @@ def crear_sobre(payload: bytes, topic: str, recibido_en: float, n: int) -> dict[
     }
 
 
+# ---------------------------------------------------------------- peticiones de la web
+
+def validar_pd(datos: Any) -> str | None:
+    """None si {"kp", "kd"} es válido (números >= 0 o null); si no, el motivo."""
+    if not isinstance(datos, dict) or set(datos) != {"kp", "kd"}:
+        return "se esperaba {\"kp\": …, \"kd\": …}"
+    for k in ("kp", "kd"):
+        v = datos[k]
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return f"{k} debe ser un número"
+        if v < 0:
+            return f"{k} no puede ser negativo"
+    return None
+
+
+async def leer_peticion(request: web.Request) -> tuple[Any, web.Response | None]:
+    """Solo acepta JSON enviado desde el propio panel.
+
+    Cualquier web abierta en el navegador podría mandar un POST a localhost:8000;
+    por eso se exige que Host sea local y que Origin sea exactamente el del panel
+    (protege de CSRF y de DNS rebinding), y Content-Type JSON.
+    """
+    host = request.host
+    nombre = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
+    if nombre not in {"127.0.0.1", "localhost", "[::1]"}:
+        return None, web.json_response({"error": "host no permitido"}, status=403)
+    if request.headers.get("Origin") != f"http://{host}":
+        return None, web.json_response({"error": "origen no permitido"}, status=403)
+    if request.content_type != "application/json":
+        return None, web.json_response({"error": "se esperaba application/json"}, status=415)
+    try:
+        return await request.json(), None
+    except ValueError:
+        return None, web.json_response({"error": "JSON mal formado"}, status=400)
+
+
 # ---------------------------------------------------------------- estado compartido
 
 class Puente:
@@ -117,7 +157,11 @@ class Puente:
         self.almacen = Almacen(config.vueltas_archivo)
         # las vueltas que llegan por un broker local son del simulador
         origen = "local" if config.mqtt_host in HOSTS_LOCALES else "broker"
-        self.seguimiento = Seguimiento(self.almacen.contar_del_dia, lambda: {}, origen)
+        self.ruta_pd = config.vueltas_archivo.parent / "pd.json" if config.vueltas_archivo else None
+        self.pd = {"kp": None, "kd": None}
+        if self.ruta_pd:
+            self.pd = leer_json(self.ruta_pd, self.pd, lambda d: isinstance(d, dict) and validar_pd(d) is None)
+        self.seguimiento = Seguimiento(self.almacen.contar_del_dia, lambda: dict(self.pd), origen)
         self.estado: dict[str, Any] = {
             "tipo": "estado",
             "mqtt": "conectando",
@@ -203,7 +247,7 @@ class Puente:
         await ws.prepare(request)
         await ws.send_str(json.dumps(
             {"tipo": "hola", "estado": self.estado, "historial": list(self.historial),
-             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas]},
+             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas], "pd": self.pd},
             ensure_ascii=False,
         ))
         self.clientes.add(ws)
@@ -215,8 +259,24 @@ class Puente:
             self.clientes.discard(ws)
         return ws
 
+    async def api_pd(self, request: web.Request) -> web.Response:
+        """POST /api/pd {"kp": número|null, "kd": número|null}: PD activo para las próximas vueltas."""
+        datos, error = await leer_peticion(request)
+        if error:
+            return error
+        problema = validar_pd(datos)
+        if problema:
+            return web.json_response({"error": problema}, status=400)
+        self.pd = {"kp": datos["kp"], "kd": datos["kd"]}
+        if self.ruta_pd:
+            escribir_json(self.ruta_pd, self.pd)
+        log.info("PD activo: Kp %s · Kd %s", self.pd["kp"], self.pd["kd"])
+        await self.difundir({"tipo": "pd", **self.pd})
+        return web.json_response(self.pd)
+
     def crear_app(self) -> web.Application:
         app = web.Application()
+        app.router.add_post("/api/pd", self.api_pd)
 
         async def indice(_request: web.Request) -> web.StreamResponse:
             return web.FileResponse(WEB_DIR / "index.html")

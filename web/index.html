@@ -54,6 +54,25 @@
 
   <!-- Historial: vueltas guardadas por el puente en data/vueltas.json -->
   <section class="sec band" id="historial-in" aria-labelledby="h-hist"></section>
+
+  <!-- Ajuste del PD. El formulario es fijo (no se repinta) para no perder el foco al escribir. -->
+  <section class="sec" aria-labelledby="h-pd">
+    <div class="wrap">
+      <div id="pd-cabecera"></div>
+      <form class="pd-form" id="pd-form" novalidate>
+        <div class="pd-now">
+          <p class="lbl">PD activo · se aplica desde el próximo START_LAP</p>
+          <div class="pd-in">
+            <label for="kp"><span>Kp</span><input id="kp" name="kp" type="number" inputmode="decimal" min="0" step="any" autocomplete="off"></label>
+            <label for="kd"><span>Kd</span><input id="kd" name="kd" type="number" inputmode="decimal" min="0" step="any" autocomplete="off"></label>
+          </div>
+          <p class="pd-hint" id="pd-estado" aria-live="polite">No llegan por MQTT: cada vuelta guarda el Kp/Kd activo en su START_LAP.</p>
+        </div>
+        <label class="pd-sim"><input type="checkbox" id="pd-sim"> Incluir vueltas simuladas</label>
+      </form>
+      <div id="pd-cuerpo"></div>
+    </div>
+  </section>
 </main>
 
 <footer class="site">
