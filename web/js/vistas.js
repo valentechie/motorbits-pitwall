@@ -31,7 +31,6 @@ export function hora(ms, conMs = true) {
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
   'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const fecha = (ms) => { const d = new Date(ms); return `${d.getDate()} de ${MESES[d.getMonth()]}`; };
 
 const num = (x) => `<span class="num">${x}</span>`;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -47,13 +46,6 @@ export function datos(msg) {
   return extra.length ? extra.map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '—';
 }
 
-const ESTADOS = {
-  en_curso: 'en curso',
-  terminada: 'terminada',
-  max_time: 'parada por MAX_TIME',
-  sin_end_lap: 'sin END_LAP',
-  silencio: 'sin noticias',
-};
 
 // ---------------------------------------------------------------- barra superior
 
@@ -84,35 +76,29 @@ export function conexion(conn, an, ahora) {
 
 function titular(an, ahora) {
   const v = an.actual;
-  if (!v) {
-    return {
-      h1: '<b>Esperando al coche.</b> Todavía no ha llegado ningún START_LAP.',
-      meta: `Sesión del ${fecha(ahora)} · esperando START_LAP de la vuelta 1`,
-    };
-  }
-  const sig = `esperando START_LAP de la vuelta ${v.num + 1}`;
-  const sesion = `Sesión del ${fecha(v.inicio)}`;
+  if (!v) return { h1: '<b>Esperando al coche.</b>', meta: '' };
+  const sig = `esperando la vuelta ${v.num + 1}`;
   switch (v.estado) {
     case 'en_curso':
       return { h1: `<b>Vuelta ${v.num}.</b> <span class="live">En curso.</span>`,
-               meta: `${sesion} · empezó a las ${num(hora(v.inicio, false))}` };
+               meta: `Empezó a las ${num(hora(v.inicio, false))}` };
     case 'terminada': {
       const m = an.mejor;
       const frase = m === v ? 'Mejor tiempo de la sesión.'
         : v.tiempo - m.tiempo < 0.0005 ? `Mismo tiempo que la vuelta ${m.num}, la mejor.`
         : `${fmt(v.tiempo - m.tiempo)} s más lenta que la vuelta ${m.num}.`;
       return { h1: `<b>Vuelta ${v.num}.</b> ${frase}`,
-               meta: `${sesion} · terminada a las ${num(hora(v.end.recibido_en, false))} · ${sig}` };
+               meta: `Terminada a las ${num(hora(v.end.recibido_en, false))} · ${sig}` };
     }
     case 'max_time':
       return { h1: `<b>Vuelta ${v.num}.</b> Parada por MAX_TIME, sin END_LAP.`,
-               meta: `${sesion} · el coche paró a las ${num(hora(v.aPared(v.parada), false))} · ${sig}` };
+               meta: `Paró a las ${num(hora(v.aPared(v.parada), false))} · ${sig}` };
     case 'silencio':
       return { h1: `<b>Vuelta ${v.num}.</b> Sin noticias del coche.`,
-               meta: `${sesion} · último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
+               meta: `Último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
     default:
       return { h1: `<b>Vuelta ${v.num}.</b> Sin END_LAP.`,
-               meta: `${sesion} · empezó a las ${num(hora(v.inicio, false))}` };
+               meta: `Empezó a las ${num(hora(v.inicio, false))}` };
   }
 }
 
@@ -202,17 +188,18 @@ function lineaDeTiempo(v) {
 
   const barra = tramos(v).map(x => {
     const dentro = x.clase === 's-on' && x.d / dur > 0.16
-      ? `<span>Siguiendo la línea</span><span class="num">${fmt(x.etiqueta)} s</span>` : '';
+      ? `<span class="num">${fmt(x.etiqueta)} s</span>` : '';
     return `<div class="sp ${x.clase}" ${st(x.t, x.d)} title="${esc(x.titulo)}">${dentro}</div>`;
   }).join('');
 
   const pings = [
-    ...v.pings.map(p => ({ t: p.t, html: `${p.time}`, clase: '' })),
-    ...v.pingsPerdidos.map(p => ({ t: p.t, html: `≈${p.slot * PING_PERIOD_MS} perdido`, clase: ' lost',
+    ...v.pings.map(p => ({ t: p.t, texto: `${p.time}`, clase: '', titulo: `PING time ${p.time}` })),
+    ...v.pingsPerdidos.map(p => ({ t: p.t, texto: `<b>≈${p.slot * PING_PERIOD_MS} perdido</b>`, clase: ' lost',
                                    titulo: `No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms` })),
-  ].sort((a, b) => a.t - b.t).map(p => {
+  ].sort((a, b) => a.t - b.t);
+  const marcasPing = pings.map(p => {
     const primero = p.t / dur < 0.03 ? ' first' : p.t / dur > 0.95 ? ' last' : '';
-    return `<div class="at pg${p.clase}${primero}" ${st(p.t)}${p.titulo ? ` title="${esc(p.titulo)}"` : ''}>${p.html}</div>`;
+    return `<div class="at pg${p.clase}${primero}" ${st(p.t)} title="${esc(p.titulo)}"></div>`;
   }).join('');
 
   const paso = dur <= 30 ? 2 : dur <= 60 ? 5 : 10;
@@ -220,14 +207,20 @@ function lineaDeTiempo(v) {
   for (let t = 0; t <= dur; t += paso) eje.push(`<span class="at${t > 0 && t / dur > 0.97 ? ' last' : ''}" ${st(t)}>${t}</span>`);
 
   const leyenda = [
-    '<li><span class="sw on"></span>Siguiendo la línea</li>',
-    `<li><span class="sw tol"></span>Tolerancia de ${LINE_TOLERANCE_MS} ms antes de LINE_LOST (inferida)</li>`,
-    '<li><span class="sw srch"></span>Buscando: INIT → STOP_LINE_SEARCH</li>',
-    v.estado === 'max_time' ? '<li><span class="sw stop"></span>Parado sin END_LAP</li>' : '',
-    '<li><span class="sw tick"></span>PING recibido</li>',
-    '<li><span class="sw lost"></span>PING perdido</li>',
-    `<li><span class="sw grid"></span>Cada ${fmt(PING, 0)} s, PING esperado</li>`,
+    '<li><span class="sw on"></span>Línea</li>',
+    '<li><span class="sw tol"></span>Tolerancia</li>',
+    '<li><span class="sw srch"></span>Buscando</li>',
+    v.estado === 'max_time' ? '<li><span class="sw stop"></span>Parado</li>' : '',
+    '<li><span class="sw tick"></span>PING</li>',
+    '<li><span class="sw lost"></span>Perdido</li>',
   ].join('');
+  // lo que antes estaba en la leyenda larga y en los números de PING, con tap en el móvil
+  const detalle = `<details class="mas tl-mas" data-k="tl"><summary>Detalles</summary><div class="mas-in"><ul>
+      <li>PING time (ms): <span class="num">${pings.map(p => p.texto).join(' · ')}</span></li>
+      <li>Tolerancia: ${LINE_TOLERANCE_MS} ms sin línea antes de LINE_LOST (inferida).</li>
+      <li>Buscando: de INIT a STOP_LINE_SEARCH.</li>
+      <li>Rejilla: un PING esperado cada ${fmt(PING, 0)} s.</li>
+    </ul></div></details>`;
 
   const resumen = `Línea de tiempo de la vuelta ${v.num}: ${fmt(v.fin)} s, ` +
     `${plural(v.busquedas.length, 'búsqueda', 'búsquedas')} de línea y ` +
@@ -241,12 +234,12 @@ function lineaDeTiempo(v) {
         <div class="tl-tr" style="grid-row:1">${eventos.join('')}</div>
         <div class="tl-k" style="grid-row:2">Estado</div>
         <div class="tl-tr bar" style="grid-row:2">${barra}</div>
-        <div class="tl-k k-ping" style="grid-row:3">PING<br>time (ms)</div>
-        <div class="tl-tr" style="grid-row:3">${pings}</div>
+        <div class="tl-k k-ping" style="grid-row:3">PING</div>
+        <div class="tl-tr" style="grid-row:3">${marcasPing}</div>
         <div class="tl-k k-ax" style="grid-row:4">t (s)</div>
         <div class="tl-tr ax" style="grid-row:4" aria-hidden="true">${eje.join('')}</div>
       </div></div>
-      <ul class="legend">${leyenda}</ul>
+      <div class="tl-pie"><ul class="legend">${leyenda}</ul>${detalle}</div>
     </figure>`;
 }
 
@@ -259,35 +252,20 @@ function cronometro(an) {
     ? '<p class="chrono-val none">sin END_LAP</p>'
     : `<p class="chrono-val" id="chrono-val">${fmt(v.duracion)}<small>s</small></p>`;
 
-  let delta = '';
-  if (v.estado === 'terminada' && mejorAnterior) {
-    delta = `<p class="chrono-delta">${num(`${v.tiempo > mejorAnterior.tiempo ? '+' : ''}${fmt(v.tiempo - mejorAnterior.tiempo)} s`)} respecto a la vuelta ${mejorAnterior.num}</p>`;
-  } else if (v.estado === 'terminada') {
-    delta = '<p class="chrono-delta">Primera vuelta completa de la sesión.</p>';
-  } else if (v.estado === 'en_curso' && mejorAnterior) {
-    delta = `<p class="chrono-delta">Mejor hasta ahora: ${num(fmt(mejorAnterior.tiempo) + ' s')} (vuelta ${mejorAnterior.num})</p>`;
-  } else if (v.estado === 'max_time') {
-    delta = `<p class="chrono-delta">Hasta que paró: no cuenta como vuelta completa.</p>`;
-  }
+  // la comparación con la mejor ya está en el titular; en curso se enseña la referencia
+  const delta = v.estado === 'en_curso' && mejorAnterior
+    ? `<p class="chrono-delta">Mejor: ${num(fmt(mejorAnterior.tiempo) + ' s')} (vuelta ${mejorAnterior.num})</p>` : '';
+  const pd = v.kp === null || v.kd === null ? 'Sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`;
 
-  const kv = [
-    ['START_LAP', hora(v.inicio)],
-    ['END_LAP', v.end ? `time ${v.end.msg.time}` : '—'],
-    [mejorAnterior ? `Vuelta ${mejorAnterior.num}` : 'Mejor anterior', mejorAnterior ? `${fmt(mejorAnterior.tiempo)} s` : '—'],
-    ['Estado', ESTADOS[v.estado]],
-    ['PD de esta vuelta', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
-  ].map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
-
-  const etiqueta = v.estado === 'en_curso' ? 'Tiempo de vuelta · en directo' : 'Tiempo de vuelta';
   return `<aside class="chrono" aria-label="Cronómetro">
-      <div><p class="lbl">${etiqueta}</p>${valor}${delta}</div>
-      <dl class="kv">${kv}</dl>
+      <div><p class="lbl">Tiempo de vuelta</p>${valor}${delta}</div>
+      <p class="chrono-pd" aria-label="PD de esta vuelta">${esc(pd)}</p>
     </aside>`;
 }
 
 export function protagonista(an, ahora) {
   const { h1, meta } = titular(an, ahora);
-  const cabecera = `<h1 class="duo" id="h-vuelta">${h1}</h1><p class="hero-meta">${meta}</p>`;
+  const cabecera = `<h1 class="duo" id="h-vuelta">${h1}</h1>${meta ? `<p class="hero-meta">${meta}</p>` : ''}`;
   if (!an.actual) return cabecera;
   return `${cabecera}<div class="stage">${lineaDeTiempo(an.actual)}${cronometro(an)}</div>`;
 }

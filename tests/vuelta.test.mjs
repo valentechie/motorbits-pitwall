@@ -346,7 +346,7 @@ test('5b: el cronómetro enseña el PD de la vuelta', () => {
   const sobres = vueltaMaqueta();
   sobres[0] = { ...sobres[0], vuelta: { id: 'x', num: 4, kp: 190, kd: 350, origen: 'broker' } };
   const an = analizar(sobres, T0 + 40000);
-  assert.match(vistas.protagonista(an, T0 + 40000), /PD de esta vuelta<\/dt><dd>Kp 190 · Kd 350/);
+  assert.match(vistas.protagonista(an, T0 + 40000), /aria-label="PD de esta vuelta">Kp 190 · Kd 350</);
 });
 
 // ---------------------------------------------------------------- 5c: guardar en GitHub
