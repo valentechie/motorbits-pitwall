@@ -117,15 +117,13 @@ async function enviarPd() {
     if (!r.ok) throw new Error(datos.error || `error ${r.status}`);
     avisoPd(datos.kp === null || datos.kd === null
       ? 'Sin Kp/Kd: las próximas vueltas no contarán en el ajuste.'
-      : `Guardado: Kp ${datos.kp} · Kd ${datos.kd} desde el próximo START_LAP.`);
+      : `Aplicado: Kp ${datos.kp} · Kd ${datos.kd} desde la próxima vuelta.`);
   } catch (e) {
     avisoPd(`No se pudo guardar: ${e.message}`, true);
   }
 }
 
-el.pdForm.addEventListener('submit', (ev) => { ev.preventDefault(); enviarPd(); });
-el.kp.addEventListener('change', enviarPd);
-el.kd.addEventListener('change', enviarPd);
+el.pdForm.addEventListener('submit', (ev) => { ev.preventDefault(); enviarPd(); });  // botón Aplicar o Enter
 
 
 // Flechas del historial (el contenido se repinta, así que se escucha en la sección)

@@ -476,8 +476,10 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 @media (pointer: coarse) { .btn-s { min-height: 44px; } }
 
 /* Casillas Kp / Kd (en la maqueta, en el cronómetro) */
-.pd-now { margin-top: 24px; }
-.pd-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.pd-form { margin-bottom: clamp(28px, 4vw, 44px); }
+.pd-in { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)) auto; justify-content: start; gap: 10px; align-items: center; }
+.pd-in .btn-s { min-height: 48px; padding: 0 24px; }
+@media (max-width: 600px) { .pd-in { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; } .pd-in .btn-s { grid-column: 1 / -1; } }
 .pd-in label {
   display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; cursor: text;
   border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--card);
@@ -512,7 +514,10 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .pd-stats dd { font: 500 17px var(--mono); font-variant-numeric: tabular-nums; margin-top: 2px; }
 .pd-rule { margin-top: 20px; font-size: 15px; color: var(--ink-2); }
 .pd-rule b { color: var(--ink); font-weight: 600; }
-.pd-why { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.pd-why { margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
+.pd-mas { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.pd-mas ul { display: grid; gap: 4px; line-height: 1.45; }
+.pd-chart { margin-top: clamp(28px, 4vw, 44px); }
 .pd-why .num { color: var(--ink); }
 
 /* Gráfica: tiempo medio por combinación (escala 0–36 s) */
@@ -537,7 +542,7 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 
 /* Tabla por combinación */
 .pd-scroll { overflow-x: auto; }
-.pd-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; }
+.pd-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
 .pd-table th, .pd-table td { padding: 14px 0 14px 20px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
 .pd-table th:first-child { padding-left: 0; text-align: left; }
 .pd-table thead th:last-child { text-align: left; }
@@ -547,8 +552,9 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .pd-table tbody th small { display: block; margin-top: 3px; font: 400 12px var(--font); color: var(--ink-2); }
 .pd-table td.st { text-align: left; font-family: var(--font); color: var(--ink-2); }
 .pd-table td.hi { color: var(--accent-ink); font-weight: 600; }
-.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); }
-.tag-best { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); background: var(--bg-alt); }
+.pd-table tr.best th { box-shadow: inset 3px 0 0 var(--ink); padding-left: 12px; }
+.tag-best { display: inline-block; margin-left: 8px; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 2px 8px; font: 600 11px var(--font); vertical-align: 1px; }
 
 @media (max-width: 1020px) { .pd-top { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
@@ -558,10 +564,7 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
   .pd-chart .legend { padding-left: 0; }
 }
 /* Formulario del PD activo (no está en la maqueta) */
-.pd-form { display: grid; grid-template-columns: minmax(0, 420px) auto; gap: 12px 40px; align-items: end; margin-bottom: clamp(36px, 5vw, 64px); }
-.pd-form .pd-now { margin-top: 0; }
 .pd-hint.err { color: var(--accent-ink); font-weight: 600; }
-@media (max-width: 700px) { .pd-form { grid-template-columns: minmax(0, 1fr); } }
 
 /* =====================================================================
    6. Guardar

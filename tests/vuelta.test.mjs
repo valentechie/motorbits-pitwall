@@ -306,10 +306,13 @@ test('5b: la mejor es la de menor tiempo medio con 2 o más completas', () => {
   assert.equal(g.cumplen, 2);
 
   const { cabecera, cuerpo } = vistas.ajustePD(g, T0);
-  assert.match(cabecera, /Kp 170 y Kd 350, la mejor combinación hasta ahora/);
+  assert.match(cabecera, /<h2 class="titulo" id="h-pd">Ajuste del PD<\/h2><p class="sec-meta">7 vueltas en 4 combinaciones<\/p>/);
+  assert.match(cuerpo, /<tr class="best">\s*<th scope="row">Kp 170 · Kd 350 <span class="tag-best">Mejor<\/span>/);
+  assert.equal(cuerpo.match(/class="best"/g).length, 1);
   assert.match(cuerpo, /Kp 190 · Kd 350 tiene la vuelta más rápida/);
-  assert.match(cuerpo, /falta 1 vuelta completa/);
-  assert.match(cuerpo, /Mejor combinación<\/span>/);
+  assert.match(cuerpo, /falta 1 completa/);
+  assert.match(cuerpo, /pd-chart/);  // 4 combinaciones, 4 con media: hay gráfica
+  assert.match(cuerpo, /<details class="mas pd-mas" data-k="pd-criterio">/);
   assert.ok(!/NaN|undefined/.test(cabecera + cuerpo));
 });
 
@@ -319,17 +322,20 @@ test('5b: empate en tiempo medio -> gana la de menos pérdidas; si siguen, empat
   g = agruparPD([lap(1, 1, 30, 2), lap(1, 1, 28, 2), lap(2, 2, 29, 2), lap(2, 2, 29, 2)]);
   assert.equal(g.estado, 'empate');
   assert.equal(g.mejores.length, 2);
-  assert.match(vistas.ajustePD(g, T0).cabecera, /Empate entre Kp 1 · Kd 1 y Kp 2 · Kd 2/);
+  assert.match(vistas.ajustePD(g, T0).cuerpo, /Empate entre Kp 1 · Kd 1 y Kp 2 · Kd 2/);
+  assert.doesNotMatch(vistas.ajustePD(g, T0).cuerpo, /pd-chart/);  // 2 combinaciones: sin gráfica
 });
 
 test('5b: sin datos suficientes lo dice y no elige nada', () => {
   let g = agruparPD([lap(170, 350, 27), lap(190, 350, null), lap(190, 350, 26)]);
   assert.equal(g.estado, 'faltan');
   assert.deepEqual(g.mejores, []);
-  assert.match(vistas.ajustePD(g, T0).cabecera, /Faltan datos: ninguna combinación tiene 2 vueltas completas/);
+  assert.match(vistas.ajustePD(g, T0).cuerpo, /Faltan datos: ninguna combinación tiene 2 vueltas completas/);
   g = agruparPD([]);
   assert.equal(g.estado, 'vacio');
-  assert.match(vistas.ajustePD(g, T0).cabecera, /Todavía no hay vueltas con Kp y Kd/);
+  const vacio = vistas.ajustePD(g, T0);
+  assert.doesNotMatch(vacio.cabecera, /0 vueltas|combinaciones/);  // «0 vueltas en 0 combinaciones» no sale
+  assert.equal(vacio.cuerpo, '');
 });
 
 test('5b: las simuladas no se enseñan; vueltas sin Kp/Kd', () => {
