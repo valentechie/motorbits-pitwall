@@ -541,3 +541,14 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .btn:disabled { opacity: .38; cursor: not-allowed; }
 .save-note.err { color: var(--accent-ink); font-weight: 600; }
 .save-note a { color: var(--ink); }
+
+/* ===========================================================
+   Panel en vivo de solo lectura (GitHub Pages): sin PD ni Issues
+   =========================================================== */
+:root[data-modo="lectura"] #pd-form,
+:root[data-modo="lectura"] #guardar-in { display: none; }
+:root[data-modo="lectura"] .brand::after {
+  content: " · en vivo, solo lectura";
+  font-weight: 400;
+  color: var(--ink-2);
+}

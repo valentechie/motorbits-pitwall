@@ -1,4 +1,6 @@
 // WebSocket con el puente (/ws), con reconexión automática.
+// Fuera del puente (GitHub Pages, o con ?envivo) el panel es de solo lectura y
+// escucha por MQTT/wss lo que el puente reenvía: ver envivo.js. Mismos callbacks.
 //
 // El puente manda estos mensajes:
 //   hola     al conectar: { estado, historial: [sobres], vueltas: [resúmenes] }
@@ -7,6 +9,8 @@
 //   vuelta   el resumen de una vuelta cerrada (o actualizada) del historial
 //   pd       el Kp/Kd activo ha cambiado: { kp, kd }
 
+import { esModoLectura } from './envivo.js';
+
 const REINTENTO_MIN_MS = 1000;
 const REINTENTO_MAX_MS = 15000;
 
@@ -14,6 +18,12 @@ const REINTENTO_MAX_MS = 15000;
  * conectar({ alAbrir(hola), alEstado(estado), alMensaje(sobre), alVuelta(resumen), alPd(pd), alCerrar() })
  */
 export function conectar(callbacks) {
+  if (esModoLectura(location)) {
+    document.documentElement.dataset.modo = 'lectura';  // panel.css oculta PD e Issues
+    import('./envivo.js').then((m) => m.conectarEnVivo(callbacks));
+    return;
+  }
+
   let espera = REINTENTO_MIN_MS;
 
   function abrir() {

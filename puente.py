@@ -1,10 +1,12 @@
 """Puente MQTT -> WebSocket del panel motorbits-pitwall.
 
-- Se suscribe al topic del coche (solo escucha: nunca publica nada).
+- Se suscribe solo al topic del coche (MQTT_TOPIC); en ese broker nunca publica nada.
 - Valida cada mensaje con pitwall.validacion y lo envuelve en un "sobre"
   con la hora de recepción, porque los mensajes del coche no traen hora.
 - Reenvía los sobres a las páginas abiertas por WebSocket (/ws).
 - Sirve la carpeta web/ en http://127.0.0.1:8000.
+- Opcional (RELAY_*): copia de solo lectura en un broker público para el panel
+  publicado en GitHub Pages; ver pitwall/reenvio.py. Al broker del curso nunca publica.
 - Cierra las vueltas y guarda su resumen en data/vueltas.json (historial).
 - Guarda el Kp/Kd activo (data/pd.json) y lo asigna a cada vuelta en su START_LAP.
 - Crea un Issue en GitHub con el resumen de una vuelta (el token no sale del puente).
@@ -31,7 +33,7 @@ import aiomqtt
 from aiohttp import WSMsgType, web
 from dotenv import load_dotenv
 
-from pitwall import github
+from pitwall import github, reenvio
 from pitwall.validacion import validar
 from pitwall.vueltas import Almacen, Seguimiento, escribir_json, leer_json, sin_sobres
 
@@ -63,6 +65,7 @@ class Config:
     github_token: str | None = field(default=None, repr=False)  # nunca en logs ni en la web
     github_repo: str | None = None
     github_api: str = github.API_POR_DEFECTO
+    reenvio: reenvio.ConfigReenvio | None = None  # None: sin panel en vivo fuera de localhost
 
 
 def leer_config(entorno: dict[str, str]) -> Config:
@@ -83,6 +86,10 @@ def leer_config(entorno: dict[str, str]) -> Config:
     repo = entorno.get("GITHUB_REPO") or None
     if repo and not github.REPO_VALIDO.match(repo):
         raise ErrorConfig(f"GITHUB_REPO debe ser usuario/repositorio, no {repo!r}")
+    try:
+        config_reenvio = reenvio.leer_config(entorno, entorno["MQTT_HOST"], entorno["MQTT_TOPIC"])
+    except ValueError as e:
+        raise ErrorConfig(str(e)) from None
     registro = entorno.get("REGISTRO_DIR", "data")
     vueltas = entorno.get("VUELTAS_ARCHIVO", "data/vueltas.json")
     return Config(
@@ -96,6 +103,7 @@ def leer_config(entorno: dict[str, str]) -> Config:
         github_token=entorno.get("GITHUB_TOKEN") or None,
         github_repo=repo,
         github_api=entorno.get("GITHUB_API_URL") or github.API_POR_DEFECTO,
+        reenvio=config_reenvio,
     )
 
 
@@ -189,8 +197,19 @@ class Puente:
             "topic": config.mqtt_topic,
             "error": None,
         }
+        # copia de solo lectura para el panel publicado (GitHub Pages); ver pitwall/reenvio.py
+        self.reenvio = (reenvio.Reenvio(config.reenvio, config.mqtt_topic, self.hola)
+                        if config.reenvio else None)
+
+    def hola(self) -> dict[str, Any]:
+        """Lo primero que recibe cada página: estado, historial y vueltas."""
+        return {"tipo": "hola", "estado": self.estado, "historial": list(self.historial),
+                "vueltas": [sin_sobres(v) for v in self.almacen.vueltas], "pd": self.pd,
+                "github": self.github}
 
     async def difundir(self, datos: dict[str, Any]) -> None:
+        if self.reenvio:
+            self.reenvio.encolar(datos)
         texto = json.dumps(datos, ensure_ascii=False)
         for ws in list(self.clientes):
             try:
@@ -265,12 +284,7 @@ class Puente:
     async def ws_handler(self, request: web.Request) -> web.WebSocketResponse:
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
-        await ws.send_str(json.dumps(
-            {"tipo": "hola", "estado": self.estado, "historial": list(self.historial),
-             "vueltas": [sin_sobres(v) for v in self.almacen.vueltas], "pd": self.pd,
-             "github": self.github},
-            ensure_ascii=False,
-        ))
+        await ws.send_str(json.dumps(self.hola(), ensure_ascii=False))
         self.clientes.add(ws)
         try:
             async for m in ws:  # la web no manda nada; solo esperamos a que cierre
@@ -354,11 +368,15 @@ async def principal(config: Config) -> None:
     await runner.setup()
     await web.TCPSite(runner, config.http_host, config.http_port).start()
     log.info("panel en http://%s:%d", config.http_host, config.http_port)
-    revisar = asyncio.create_task(puente.revisar_vueltas())
+    tareas = [asyncio.create_task(puente.revisar_vueltas())]
+    if puente.reenvio:
+        tareas.append(asyncio.create_task(puente.reenvio.ejecutar()))
     try:
         await puente.escuchar_mqtt()
     finally:
-        revisar.cancel()
+        for tarea in tareas:
+            tarea.cancel()
+        await asyncio.gather(*tareas, return_exceptions=True)
         await runner.cleanup()
 
 

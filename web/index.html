@@ -19,6 +19,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="./css/panel.css">
+<!-- mqtt.js solo se carga en el panel en vivo (GitHub Pages); versión fija y con hash -->
+<script type="importmap">
+{
+  "imports": { "mqtt": "https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.esm.js" },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.esm.js": "sha384-0ytHQsfHkntEtB+7lNNMnr9SlXOWkMbtE7XxGUDggPZijaGw6qcYL/CKYtRdFy+7"
+  }
+}
+</script>
 <script type="module" src="./js/main.js"></script>
 </head>
 <body>
