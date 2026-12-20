@@ -419,12 +419,14 @@ test('línea de tiempo: barra gris/roja con dientes de PING, «X s sin línea» 
     ['Siguiendo la línea', 'Sin línea', 'PING', 'PING perdido']);
   // PING: un diente por recibido y uno rojo por perdido, dentro de la barra; sin «falta» ni rejilla
   const barra = fig.slice(fig.indexOf('<div class="tl-tr barra">'), fig.indexOf('<div class="tl-tr ax"'));
-  assert.equal((barra.match(/<i class="at pg( start| end)?"/g) || []).length, an.actual.pings.length);
+  assert.equal((barra.match(/<i class="at pg"/g) || []).length, an.actual.pings.length);
   assert.equal((barra.match(/<i class="at pg lost/g) || []).length, an.actual.pingsPerdidos.length);
   assert.ok(!/falta|tl-grid/.test(fig));
   assert.match(html, /<dt>PING<\/dt><dd>6\/7<\/dd>/);
   // eje cada 5 s
-  assert.deepEqual([...fig.matchAll(/>(\d+) s<\/span>/g)].map(m => +m[1]).slice(0, 3), [0, 5, 10]);
+  const eje = [...fig.slice(fig.indexOf('<div class="tl-tr ax"')).matchAll(/>(\d+)( s)?<\/span>/g)];
+  assert.deepEqual(eje.map(m => +m[1]).slice(0, 3), [0, 5, 10]);
+  assert.deepEqual(eje.map(m => Boolean(m[2])), eje.map((_, i) => i === eje.length - 1));  // «s» solo en la última
   // horas exactas, tolerancia e INIT/STOP en Detalles
   const det = html.slice(html.indexOf('<details class="mas tl-mas"'));
   assert.match(det, /START_LAP a las/);

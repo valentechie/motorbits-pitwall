@@ -172,18 +172,19 @@ function lineaDeTiempo(v) {
     return `<div class="sp ${x.clase}" ${st(x.t, x.d)} title="${esc(x.titulo)}">${dentro}</div>`;
   }).join('');
 
-  // PING: dientes pegados al borde inferior de la barra; el perdido, rojo, más largo y grueso
-  const borde = (t) => t / dur < 0.01 ? ' start' : t / dur > 0.99 ? ' end' : '';
+  // PING: marcas que cuelgan bajo la barra; el perdido, rojo, más larga y gruesa
   const marcasPing = [
-    ...v.pings.map(p => `<i class="at pg${borde(p.t)}" ${st(p.t)} title="${esc(`PING a los ${fmt(p.t, 1)} s, time ${p.time}`)}"></i>`),
-    ...v.pingsPerdidos.map(p => `<i class="at pg lost${borde(p.t)}" ${st(p.t)} title="${esc(`No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms`)}"></i>`),
+    ...v.pings.map(p => `<i class="at pg" ${st(p.t)} title="${esc(`PING a los ${fmt(p.t, 1)} s, time ${p.time}`)}"></i>`),
+    ...v.pingsPerdidos.map(p => `<i class="at pg lost" ${st(p.t)} title="${esc(`No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms`)}"></i>`),
   ].join('');
 
-  const eje = [];
-  for (let t = 0; t <= dur + 0.001; t += PASO) {
+  // eje: la unidad solo en la última etiqueta
+  const marcasEje = [];
+  for (let t = 0; t <= dur + 0.001; t += PASO) marcasEje.push(t);
+  const eje = marcasEje.map((t, i) => {
     const borde = t === 0 ? ' start' : t / dur > 0.97 ? ' end' : '';
-    eje.push(`<span class="at${borde}" ${st(t)}>${t} s</span>`);
-  }
+    return `<span class="at${borde}" ${st(t)}>${t}${i === marcasEje.length - 1 ? ' s' : ''}</span>`;
+  });
 
   const leyenda = [
     '<li><span class="sw on"></span>Siguiendo la línea</li>',
@@ -218,7 +219,7 @@ function lineaDeTiempo(v) {
     <figure class="tl" style="--dur:${dur.toFixed(3)}" aria-label="${esc(resumen)}">
       <div class="tl-in">
         <div class="tl-tr lbls${filasEtiq}">${etiquetas.join('')}</div>
-        <div class="tl-tr barra"><div class="bar">${barra}</div><div class="pings">${marcasPing}</div></div>
+        <div class="tl-tr barra"><div class="bar">${barra}</div><div class="pings" aria-hidden="true">${marcasPing}</div></div>
         <div class="tl-tr ax" aria-hidden="true">${eje.join('')}</div>
       </div>
       <div class="tl-pie"><ul class="legend">${leyenda}</ul>${detalle}</div>

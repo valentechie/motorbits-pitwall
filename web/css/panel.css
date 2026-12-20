@@ -25,8 +25,7 @@
   --seg-ink:   light-dark(#f5f5f7, #ececf0);   /* texto dentro del tramo */
   --sigue:     light-dark(#6e6e73, #4a4a50);   /* tramo gris de la línea de tiempo */
   --sigue-ink: light-dark(#ffffff, #f5f5f7);
-  --pg:        light-dark(#d2d2d7, #8e8e93);   /* diente de PING recibido */
-  --pg-lost:   light-dark(#a3120b, #ff6b5e);   /* PING perdido */
+  --pg:        light-dark(#aeaeb2, #6e6e73);   /* marca de PING recibido */
   --seg-2:     light-dark(#aeaeb2, #5f5f65);   /* barra secundaria (Ajuste del PD) */
   --knob:      light-dark(#ffffff, #3d3d42);   /* opción activa del interruptor */
   --topbar:    light-dark(rgb(255 255 255 / .82), rgb(0 0 0 / .78));
@@ -229,14 +228,16 @@ button { font: inherit; color: inherit; }
 }
 
 /* PING: dientes que suben desde el borde inferior de la barra (encima de los tramos) */
-.pings { position: absolute; inset: 0; pointer-events: none; border-radius: 10px; overflow: hidden; }
-.pg { bottom: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--pg); pointer-events: auto; }
-.pg.lost { width: 4px; height: 22px; margin-left: -2px; background: var(--pg-lost); }
-.pg.start { margin-left: 0; }
-.pg.end { margin-left: -2px; }
-.pg.lost.end { margin-left: -4px; }
+/* Marcas de PING colgando bajo la barra. Se mantienen a 12 px de los extremos para no
+   caer bajo la esquina redondeada (radio 10 px), donde la barra ya no tiene borde. */
+.pings { position: relative; height: 14px; }
+.pg {
+  top: 0; width: 2px; height: 7px; margin-left: -1px; background: var(--pg);
+  left: clamp(12px, calc(var(--t) / var(--dur) * 100%), calc(100% - 12px));
+}
+.pg.lost { width: 4px; height: 14px; margin-left: -2px; background: var(--accent); }
 
-.ax span { position: absolute; top: 5px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
+.ax span { position: absolute; top: 2px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
 .ax span.start { transform: none; }
 .ax span.end { transform: translateX(-100%); }
 
@@ -251,8 +252,8 @@ button { font: inherit; color: inherit; }
 .sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
 .sw.on { background: var(--sigue); }
 .sw.off { background: var(--accent); }
-.sw.pg { width: 2px; height: 10px; border-radius: 0; background: var(--pg); }
-.sw.pg.lost { width: 4px; height: 14px; background: var(--pg-lost); }
+.sw.pg { width: 2px; height: 7px; border-radius: 0; background: var(--pg); }
+.sw.pg.lost { width: 4px; height: 14px; background: var(--accent); }
 
 @media (max-width: 1020px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
