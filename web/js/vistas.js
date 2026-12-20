@@ -3,6 +3,10 @@
 
 import { PING_PERIOD_MS, MAX_TIME_MS, LINE_TOLERANCE_MS } from './config.js';
 
+// Separación entre datos sueltos: espacio ancho (sin «·» ni otro símbolo); en frases, coma.
+const ESP = '\u2002\u2002';
+const ESP2 = '\u2003';
+
 const PING = PING_PERIOD_MS / 1000;
 const MAX_TIME = MAX_TIME_MS / 1000;
 const MAX_FILAS = 300;
@@ -40,7 +44,7 @@ function lista(partes) {
 /** Campos de un mensaje sin team_name, id ni action: "time 26418". */
 export function datos(msg) {
   const extra = Object.entries(msg).filter(([k]) => !['team_name', 'id', 'action'].includes(k));
-  return extra.length ? extra.map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '—';
+  return extra.length ? extra.map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(ESP2) : '—';
 }
 
 
@@ -64,7 +68,7 @@ export function conexion(conn, an, ahora) {
   const error = conn.puente && conn.error ? `<span>${esc(conn.error)}</span>` : '';
   // resumen corto; el detalle se abre con clic o tap (se repinta sin cerrarse: data-k)
   return `<details class="mas" data-k="conn"><summary><strong${ok ? ' class="ok"' : ''}>${titulo}</strong>` +
-    (hace ? `<span class="hace">· ${hace}</span>` : '') + `</summary><div class="mas-in">` +
+    (hace ? `<span class="hace">${hace}</span>` : '') + `</summary><div class="mas-in">` +
     (conn.broker ? `<span>broker ${num(esc(conn.broker))}</span>` : '') +
     (conn.topic ? `<span>topic ${num(esc(conn.topic))}</span>` : '') +
     ultimo + error + '</div></details>';
@@ -81,13 +85,13 @@ function titular(an, ahora) {
     case 'en_curso':
       return { h1: `${h1} <span class="live">En curso</span>`, meta: `Empezó a las ${num(hora(v.inicio, false))}` };
     case 'terminada':
-      return { h1, meta: `Terminada a las ${num(hora(v.end.recibido_en, false))} · ${sig}` };
+      return { h1, meta: `Terminada a las ${num(hora(v.end.recibido_en, false))}, ${sig}` };
     case 'max_time':
-      return { h1, meta: `<b>Parada por MAX_TIME, sin END_LAP</b> · ${num(hora(v.aPared(v.parada), false))} · ${sig}` };
+      return { h1, meta: `<b>Parada por MAX_TIME, sin END_LAP</b> a las ${num(hora(v.aPared(v.parada), false))}, ${sig}` };
     case 'silencio':
-      return { h1, meta: `<b>Sin noticias del coche</b> · último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
+      return { h1, meta: `<b>Sin noticias del coche</b>, último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
     default:
-      return { h1, meta: `<b>Sin END_LAP</b> · empezó a las ${num(hora(v.inicio, false))}` };
+      return { h1, meta: `<b>Sin END_LAP</b>, empezó a las ${num(hora(v.inicio, false))}` };
   }
 }
 
@@ -140,11 +144,11 @@ function colocarEventos(v, dur) {
   }
   for (const b of v.busquedas) {
     if (b.fin === null) {
-      evs.push({ prio: 2, srch: true, t: b.ini, html: `<b>Búsqueda ${b.num} · abierta</b><span class="num">${fmt(b.ini)} →</span>`,
+      evs.push({ prio: 2, srch: true, t: b.ini, html: `<b>Búsqueda ${b.num}${ESP}abierta</b><span class="num">${fmt(b.ini)} →</span>`,
                  titulo: `Búsqueda ${b.num}: abierta desde ${fmt(b.ini)} s` });
     } else {
       evs.push({ prio: 2, srch: true, t: b.ini + b.dur / 2,
-                 html: `<b>Búsqueda ${b.num} · ${fmt(b.dur)} s</b><span class="num">${fmt(b.ini)} → ${fmt(b.fin)}</span>`,
+                 html: `<b>Búsqueda ${b.num}${ESP}${fmt(b.dur)} s</b><span class="num">${fmt(b.ini)} → ${fmt(b.fin)}</span>`,
                  titulo: `Búsqueda ${b.num}: ${fmt(b.dur)} s, de ${fmt(b.ini)} a ${fmt(b.fin)} s` });
     }
   }
@@ -213,7 +217,7 @@ function lineaDeTiempo(v) {
   ].join('');
   // lo que antes estaba en la leyenda larga y en los números de PING, con tap en el móvil
   const detalle = `<details class="mas tl-mas" data-k="tl"><summary>Detalles</summary><div class="mas-in"><ul>
-      <li>PING time (ms): <span class="num">${pings.map(p => p.texto).join(' · ')}</span></li>
+      <li>PING time (ms): <span class="num">${pings.map(p => p.texto).join(ESP2)}</span></li>
       <li>Tolerancia: ${LINE_TOLERANCE_MS} ms sin línea antes de LINE_LOST (inferida).</li>
       <li>Buscando: de INIT a STOP_LINE_SEARCH.</li>
       <li>Rejilla: un PING esperado cada ${fmt(PING, 0)} s.</li>${visibleDetalle(v)}
@@ -259,7 +263,7 @@ function cronometro(an) {
     delta = `Mejor: ${num(fmt(mejorAnterior.tiempo) + ' s')} (vuelta ${mejorAnterior.num})`;
   }
   delta = delta ? `<p class="chrono-delta">${delta}</p>` : '';
-  const pd = v.kp === null || v.kd === null ? 'Sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`;
+  const pd = v.kp === null || v.kd === null ? 'Sin Kp/Kd' : `Kp ${v.kp}${ESP}Kd ${v.kd}`;
 
   return `<aside class="chrono" aria-label="Cronómetro">
       <div><p class="lbl">Tiempo de vuelta</p>${valor}${delta}</div>
@@ -343,7 +347,7 @@ export function mensajes(an) {
   // mensajes: plegados; el resumen dice si hay inválidos aunque esté cerrado
   let tabla = '';
   if (an.total > 0) {
-    const malos = an.invalidos ? ` · <b>${plural(an.invalidos, 'inválido', 'inválidos')}</b>` : '';
+    const malos = an.invalidos ? `, <b>${plural(an.invalidos, 'inválido', 'inválidos')}</b>` : '';
     tabla = `<details class="mas log-mas" data-k="msgs"><summary>Ver ${plural(an.total, 'mensaje', 'mensajes')}${malos}</summary>
       <div class="log-in"><table class="log">
         <thead><tr><th scope="col">Tiempo</th><th scope="col">Acción</th><th scope="col">Datos</th></tr></thead>
@@ -368,9 +372,9 @@ const fechaHoy = (ahora) => { const d = new Date(ahora); return `${d.getFullYear
 
 function cuando(v, hoy) {
   const h = hora(v.inicio, false).slice(0, 5);
-  if (v.fecha === hoy) return `Hoy · ${h}`;
+  if (v.fecha === hoy) return `Hoy, ${h}`;
   const d = diaDe(v.fecha);
-  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]} · ${h}`;
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}, ${h}`;
 }
 
 /** La vuelta terminada más rápida de cada día (para la etiqueta «Mejor del día»). */
@@ -427,7 +431,7 @@ function tarjeta(v, escala, mejores, hoy, github, ui) {
     ['Línea visible', v.visible === null ? '—' : `${fmt(v.visible, 2)} %`],
     ['Obstáculo', v.obstaculo === null ? '—' : `${v.obstaculo} cm`],
     ['PING', `${v.pings_recibidos}/${v.pings_esperados}`, v.pings_perdidos.length ? ' class="hi"' : ''],
-    ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
+    ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp}${ESP}Kd ${v.kd}`],
     ['Mensajes', v.invalidos ? `${v.mensajes} + ${v.invalidos} inválidos` : `${v.mensajes}`, v.invalidos ? ' class="hi"' : ''],
   ].map(([k, x, c = '']) => `<dt>${k}</dt><dd${c}>${esc(x)}</dd>`).join('');
 
@@ -483,10 +487,10 @@ export function historial(vueltas, ahora, github = null, ui = { guardando: null,
 
 // ---------------------------------------------------------------- ajuste del PD (5b)
 
-const combo = (c) => `Kp ${c.kp} · Kd ${c.kd}`;
+const combo = (c) => `Kp ${c.kp}${ESP}Kd ${c.kd}`;
 
 function origenCombo(c, hoy) {
-  // «17 dic · vuelta 3 y hoy · vueltas 1 y 2»
+  // «17 dic, vuelta 3 y hoy, vueltas 1 y 2»
   const porDia = new Map();
   for (const v of [...c.vueltas].sort((a, b) => a.inicio - b.inicio)) {
     if (!porDia.has(v.fecha)) porDia.set(v.fecha, []);
@@ -495,7 +499,7 @@ function origenCombo(c, hoy) {
   return lista([...porDia.entries()].map(([f, nums]) => {
     const d = diaDe(f);
     const dia = f === hoy ? 'hoy' : `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
-    return `${dia} · ${nums.length === 1 ? 'vuelta' : 'vueltas'} ${lista(nums)}`;
+    return `${dia}, ${nums.length === 1 ? 'vuelta' : 'vueltas'} ${lista(nums)}`;
   }));
 }
 
@@ -505,7 +509,7 @@ export function ajustePD(g, ahora) {
   const n = g.combos.reduce((a, c) => a + c.vueltas.length, 0);
   // «0 vueltas en 0 combinaciones» no se enseña
   const meta = n ? [`${plural(n, 'vuelta', 'vueltas')} en ${plural(g.combos.length, 'combinación', 'combinaciones')}`,
-    g.sinPD ? `${g.sinPD} sin Kp/Kd` : ''].filter(Boolean).join(' · ') : '';
+    g.sinPD ? `${g.sinPD} sin Kp/Kd` : ''].filter(Boolean).join(', ') : '';
   const cabecera = `<div class="sec-head"><div><h2 class="titulo" id="h-pd">Ajuste del PD</h2>` +
     `${meta ? `<p class="sec-meta">${esc(meta)}</p>` : ''}</div></div>`;
 
@@ -546,7 +550,7 @@ export function ajustePD(g, ahora) {
   // tabla: la mejor combinación resaltada en su fila
   const filasTabla = g.combos.map(c => {
     const marca = esMejor(c) ? ` <span class="tag-best">${g.estado === 'empate' ? 'Empate' : 'Mejor'}</span>` : '';
-    const falta = c.cumple ? '' : ` · falta${2 - c.completas === 1 ? '' : 'n'} ${plural(2 - c.completas, 'completa', 'completas')}`;
+    const falta = c.cumple ? '' : `, falta${2 - c.completas === 1 ? '' : 'n'} ${plural(2 - c.completas, 'completa', 'completas')}`;
     const t = (x) => (x === null ? '—' : `${fmt(x)} s`);
     return `<tr${esMejor(c) ? ' class="best"' : ''}>
         <th scope="row">${esc(combo(c))}${marca}<small>${esc(origenCombo(c, hoy) + falta)}</small></th>

@@ -117,7 +117,7 @@ async function enviarPd() {
     if (!r.ok) throw new Error(datos.error || `error ${r.status}`);
     avisoPd(datos.kp === null || datos.kd === null
       ? 'Sin Kp/Kd: las próximas vueltas no contarán en el ajuste.'
-      : `Aplicado: Kp ${datos.kp} · Kd ${datos.kd} desde la próxima vuelta.`);
+      : `Aplicado: Kp ${datos.kp}, Kd ${datos.kd}, desde la próxima vuelta.`);
   } catch (e) {
     avisoPd(`No se pudo guardar: ${e.message}`, true);
   }

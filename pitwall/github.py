@@ -44,7 +44,7 @@ def _texto_seguro(texto: str) -> str:
 
 
 def _pd(v: dict) -> str:
-    return "sin Kp/Kd" if v.get("kp") is None or v.get("kd") is None else f"Kp {v['kp']} · Kd {v['kd']}"
+    return "sin Kp/Kd" if v.get("kp") is None or v.get("kd") is None else f"Kp {v['kp']}, Kd {v['kd']}"
 
 
 def titulo(v: dict) -> str:
@@ -52,7 +52,7 @@ def titulo(v: dict) -> str:
     cuando = f"{t.tm_mday} {MESES_CORTOS[t.tm_mon - 1]} {t.tm_hour:02d}:{t.tm_min:02d}"
     resultado = f"{_fmt(v['tiempo'])} s" if v["estado"] == "terminada" else ESTADOS[v["estado"]].split(",")[0].split(" (")[0]
     prefijo = "[Simulada] " if v.get("origen") == "local" else ""
-    return f"{prefijo}Vuelta {v['num']} · {cuando} · {resultado} · {_pd(v)}"
+    return f"{prefijo}Vuelta {v['num']} - {cuando} - {resultado} - {_pd(v)}"
 
 
 def cuerpo(v: dict) -> str:
@@ -70,7 +70,7 @@ def cuerpo(v: dict) -> str:
         ("Línea visible", f"{_fmt(v['visible'], 2)} %" if v["visible"] is not None else "—"),
         ("Obstáculo", f"{v['obstaculo']} cm" if v["obstaculo"] is not None else "—"),
         ("PING", f"{v['pings_recibidos']} de {v['pings_esperados']}" + (f" (perdidos: {perdidos})" if perdidos else "")),
-        ("Mensajes", f"{v['mensajes']} válidos · {v['invalidos']} inválidos"),
+        ("Mensajes", f"{v['mensajes']} válidos, {v['invalidos']} inválidos"),
         ("Origen", origen),
     ]
     partes = [
@@ -90,7 +90,7 @@ def cuerpo(v: dict) -> str:
     if v["avisos"]:
         for a in sorted(v["avisos"], key=lambda a: a["hora"]):
             h = time.strftime("%H:%M:%S", time.localtime(a["hora"] / 1000))
-            partes.append(f"- **{a['nivel'].capitalize()}** · {h} · {_texto_seguro(a['titulo'])} {_texto_seguro(a['texto'])}")
+            partes.append(f"- **{a['nivel'].capitalize()}**, {h}, {_texto_seguro(a['titulo'])} {_texto_seguro(a['texto'])}")
     else:
         partes.append("Ninguno.")
 

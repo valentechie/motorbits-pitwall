@@ -33,8 +33,8 @@ def _resumen(**extra):
 
 def test_titulo_y_cuerpo():
     v = _resumen()
-    assert github.titulo(v).startswith("Vuelta 4 · 19 dic ")
-    assert github.titulo(v).endswith(" · 26,418 s · Kp 190 · Kd 350")
+    assert github.titulo(v).startswith("Vuelta 4 - 19 dic ")
+    assert github.titulo(v).endswith(" - 26,418 s - Kp 190, Kd 350")
     c = github.cuerpo(v)
     assert "| Tiempo de vuelta | 26,418 s |" in c
     assert "| PING | 6 de 7 (perdidos: ≈16000 ms) |" in c

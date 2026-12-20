@@ -219,7 +219,7 @@ test('mensajes: plegados por defecto, inválidos en el resumen, avisos solo si h
 
   const an = analizar([ok(0, 'START_LAP'), malo(100, 'x', ['no es JSON'])], T0 + 1000);
   const html = vistas.mensajes(an);
-  assert.match(html, /<details class="mas log-mas" data-k="msgs"><summary>Ver 2 mensajes · <b>1 inválido<\/b><\/summary>/);
+  assert.match(html, /<details class="mas log-mas" data-k="msgs"><summary>Ver 2 mensajes, <b>1 inválido<\/b><\/summary>/);
   assert.doesNotMatch(html, /<details[^>]* open/);
   assert.match(html, /<tr class="bad">.*inválido/s);
   assert.doesNotMatch(html, /schema\/messages|team_name "MotorBits"/);
@@ -317,9 +317,9 @@ test('5b: la mejor es la de menor tiempo medio con 2 o más completas', () => {
 
   const { cabecera, cuerpo } = vistas.ajustePD(g, T0);
   assert.match(cabecera, /<h2 class="titulo" id="h-pd">Ajuste del PD<\/h2><p class="sec-meta">7 vueltas en 4 combinaciones<\/p>/);
-  assert.match(cuerpo, /<tr class="best">\s*<th scope="row">Kp 170 · Kd 350 <span class="tag-best">Mejor<\/span>/);
+  assert.match(cuerpo, /<tr class="best">\s*<th scope="row">Kp 170\u2002\u2002Kd 350 <span class="tag-best">Mejor<\/span>/);
   assert.equal(cuerpo.match(/class="best"/g).length, 1);
-  assert.match(cuerpo, /Kp 190 · Kd 350 tiene la vuelta más rápida/);
+  assert.match(cuerpo, /Kp 190\u2002\u2002Kd 350 tiene la vuelta más rápida/);
   assert.match(cuerpo, /falta 1 completa/);
   assert.match(cuerpo, /pd-chart/);  // 4 combinaciones, 4 con media: hay gráfica
   assert.match(cuerpo, /<details class="mas pd-mas" data-k="pd-criterio">/);
@@ -332,7 +332,7 @@ test('5b: empate en tiempo medio -> gana la de menos pérdidas; si siguen, empat
   g = agruparPD([lap(1, 1, 30, 2), lap(1, 1, 28, 2), lap(2, 2, 29, 2), lap(2, 2, 29, 2)]);
   assert.equal(g.estado, 'empate');
   assert.equal(g.mejores.length, 2);
-  assert.match(vistas.ajustePD(g, T0).cuerpo, /Empate entre Kp 1 · Kd 1 y Kp 2 · Kd 2/);
+  assert.match(vistas.ajustePD(g, T0).cuerpo, /Empate entre Kp 1\u2002\u2002Kd 1 y Kp 2\u2002\u2002Kd 2/);
   assert.doesNotMatch(vistas.ajustePD(g, T0).cuerpo, /pd-chart/);  // 2 combinaciones: sin gráfica
 });
 
@@ -362,7 +362,7 @@ test('5b: el cronómetro enseña el PD de la vuelta', () => {
   const sobres = vueltaMaqueta();
   sobres[0] = { ...sobres[0], vuelta: { id: 'x', num: 4, kp: 190, kd: 350, origen: 'broker' } };
   const an = analizar(sobres, T0 + 40000);
-  assert.match(vistas.protagonista(an, T0 + 40000), /aria-label="PD de esta vuelta">Kp 190 · Kd 350</);
+  assert.match(vistas.protagonista(an, T0 + 40000), /aria-label="PD de esta vuelta">Kp 190\u2002\u2002Kd 350</);
 });
 
 // ---------------------------------------------------------------- 5c: guardar en GitHub
