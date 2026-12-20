@@ -394,9 +394,20 @@ function mejoresDelDia(vueltas) {
   return new Set([...mejores.values()].map(v => v.id));
 }
 
-function tarjeta(v, escala, mejores, hoy) {
+// Botón Guardar de cada tarjeta, o el enlace a su Issue. github = { activo, repo, motivo }
+// (el token nunca llega aquí); ui = { guardando, error, id }
+function botonGuardar(v, github, ui) {
+  if (v.issue) {
+    return `<a class="lap-issue" href="${esc(v.issue.url)}" target="_blank" rel="noopener">Issue #${esc(v.issue.numero)}</a>`;
+  }
+  const activo = github && github.activo && !ui.guardando;
+  return `<button class="btn-s lap-save" type="button" data-guardar="${esc(v.id)}"${activo ? '' : ' disabled'}>` +
+    `${ui.guardando === v.id ? 'Guardando…' : 'Guardar'}</button>`;
+}
+
+function tarjeta(v, escala, mejores, hoy, github, ui) {
   const completa = v.estado === 'terminada';
-  let etiqueta = '<p class="tag">&nbsp;</p>';
+  let etiqueta = '<p class="tag" aria-hidden="true">&nbsp;</p>';  // reserva la línea: tarjetas alineadas
   if (v.estado === 'max_time') etiqueta = '<p class="tag tag-bug">Parada por MAX_TIME</p>';
   else if (!completa) etiqueta = '<p class="tag tag-bug">Sin END_LAP</p>';
   else if (mejores.has(v.id)) etiqueta = '<p class="tag">Mejor del día</p>';
@@ -410,49 +421,45 @@ function tarjeta(v, escala, mejores, hoy) {
   const mini = `<div class="mini" style="--dur:${escala}" aria-hidden="true"><div class="run" style="--d:${Math.min(corre, escala)}"></div>${busq}${fantasma}</div>`;
 
   let porque = '';
-  let datosVuelta;
-  const pingHi = v.pings_perdidos.length ? ' class="hi"' : '';
-  if (completa) {
-    datosVuelta = [
-      ['Pérdidas', v.perdidas], ['Buscando', `${fmt(v.buscando)} s`],
-      ['Línea visible', v.visible === null ? '—' : `${fmt(v.visible, 2)} %`],
-      ['Obstáculo', v.obstaculo === null ? '—' : `${v.obstaculo} cm`],
-      ['PING', `${v.pings_recibidos} / ${v.pings_esperados}`, pingHi],
-    ];
-  } else {
-    if (v.estado === 'max_time') {
-      porque = `<p class="why"><b>Paró a los ${fmt(v.parada, 1)} s</b> tras ${fmt(MAX_TIME, 0)} s sin línea, pero no envió END_LAP.</p>`;
-    } else if (v.estado === 'sin_end_lap') {
-      porque = '<p class="why"><b>Llegó el START_LAP de la siguiente</b> sin que llegara el END_LAP de esta.</p>';
-    } else {
-      porque = `<p class="why"><b>Dejaron de llegar mensajes</b> a los ${fmt(v.fin, 1)} s sin END_LAP.</p>`;
-    }
-    const ultima = v.busquedas.length ? v.busquedas[v.busquedas.length - 1] : null;
-    datosVuelta = [
-      ['Pérdidas', v.perdidas],
-      ...(ultima && ultima.total !== null ? [['Última búsqueda', `${fmt(ultima.total)} s`, ' class="hi"']] : []),
-      ['PING', v.pings_recibidos],
-    ];
+  if (v.estado === 'max_time') {
+    porque = `<p class="why"><b>Paró a los ${fmt(v.parada, 1)} s</b> tras ${fmt(MAX_TIME, 0)} s sin línea, sin END_LAP.</p>`;
+  } else if (v.estado === 'sin_end_lap') {
+    porque = '<p class="why"><b>Llegó el START_LAP de la siguiente</b> sin el END_LAP de esta.</p>';
+  } else if (!completa) {
+    porque = `<p class="why"><b>Dejaron de llegar mensajes</b> a los ${fmt(v.fin, 1)} s.</p>`;
   }
-  const dl = datosVuelta.map(([k, x, c = '']) => `<dt>${k}</dt><dd${c}>${esc(x)}</dd>`).join('');
-  const guardada = v.issue
-    ? `<a href="${esc(v.issue.url)}" target="_blank" rel="noopener">Issue #${esc(v.issue.numero)}</a>` : '<span>Sin guardar</span>';
+
+  // el detalle, con clic o tap
+  const ultima = v.busquedas.length ? v.busquedas[v.busquedas.length - 1] : null;
+  const detalle = [
+    ['Buscando', `${fmt(v.buscando)} s`],
+    ...(completa ? [] : ultima && ultima.total !== null ? [['Última búsqueda', `${fmt(ultima.total)} s`]] : []),
+    ['Línea visible', v.visible === null ? '—' : `${fmt(v.visible, 2)} %`],
+    ['Obstáculo', v.obstaculo === null ? '—' : `${v.obstaculo} cm`],
+    ['PING', `${v.pings_recibidos}/${v.pings_esperados}`, v.pings_perdidos.length ? ' class="hi"' : ''],
+    ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
+    ['Mensajes', v.invalidos ? `${v.mensajes} + ${v.invalidos} inválidos` : `${v.mensajes}`, v.invalidos ? ' class="hi"' : ''],
+  ].map(([k, x, c = '']) => `<dt>${k}</dt><dd${c}>${esc(x)}</dd>`).join('');
+
+  const error = ui.error && ui.id === v.id ? `<p class="lap-err" role="alert">No se pudo guardar: ${esc(ui.error)}</p>` : '';
 
   return `<article class="lap">
       <div class="lap-h"><h3>Vuelta ${v.num}</h3><span class="when">${cuando(v, hoy)}</span></div>
-      ${etiqueta}${tiempo}${mini}${porque}<dl>${dl}</dl>
-      <footer>${guardada}<span>${plural(v.mensajes, 'mensaje', 'mensajes')}</span></footer>
+      ${etiqueta}${tiempo}${mini}${porque}
+      <dl><dt>Pérdidas</dt><dd>${v.perdidas}</dd></dl>
+      <details class="mas lap-mas" data-k="lap-${esc(v.id)}"><summary>Detalles</summary><div class="mas-in"><dl>${detalle}</dl></div></details>
+      <footer>${botonGuardar(v, github, ui)}</footer>${error}
     </article>`;
 }
 
-export function historial(vueltas, ahora) {
+export function historial(vueltas, ahora, github = null, ui = { guardando: null, error: null, id: null }) {
   const hoy = fechaHoy(ahora);
   const flechas = (dir, txt, d) => `<button class="circ" type="button" data-scroll="${dir}" aria-label="${txt}">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
 
   if (!vueltas.length) {
-    return `<div class="wrap"><div class="sec-head"><h2 class="duo" id="h-hist"><b>Historial.</b> Todavía no hay vueltas guardadas.</h2></div>
-      <p class="empty">El puente guarda cada vuelta al cerrarse en data/vueltas.json.</p></div>`;
+    return `<div class="wrap"><div class="sec-head"><h2 class="titulo" id="h-hist">Historial</h2></div>
+      <p class="empty">Todavía no hay vueltas.</p></div>`;
   }
 
   // «4 vueltas hoy y 3 del 17 de diciembre»
@@ -468,13 +475,15 @@ export function historial(vueltas, ahora) {
   const maximo = Math.max(...vueltas.map(v => (v.estado === 'terminada' ? v.tiempo : v.fin) || 0));
   const escala = Math.max(36, Math.ceil(maximo / 6) * 6);
   const mejores = mejoresDelDia(vueltas);
-  const tarjetas = [...vueltas].sort((a, b) => b.inicio - a.inicio).map(v => tarjeta(v, escala, mejores, hoy)).join('');
+  const tarjetas = [...vueltas].sort((a, b) => b.inicio - a.inicio)
+    .map(v => tarjeta(v, escala, mejores, hoy, github, ui)).join('');
+  // por qué no se puede guardar (sin token, sin repo o esperando al puente)
+  const motivo = github && github.activo ? '' : `<p class="sec-meta hist-motivo">Guardar desactivado: ${esc(github ? github.motivo : 'esperando al puente.')}</p>`;
 
   return `<div class="wrap">
       <div class="sec-head">
-        <h2 class="duo" id="h-hist"><b>Historial.</b> ${lista(dias)}.</h2>
+        <div><h2 class="titulo" id="h-hist">Historial</h2><p class="sec-meta">${lista(dias)}</p>${motivo}</div>
         <div class="row-nav">
-          <p class="sec-meta">Barras en escala común, 0 a ${escala} s</p>
           ${flechas(-1, 'Vueltas anteriores', 'M10 3 5 8l5 5')}${flechas(1, 'Vueltas siguientes', 'm6 3 5 5-5 5')}
         </div>
       </div>
@@ -604,56 +613,4 @@ export function ajustePD(g, ahora) {
     </table></div>
     <p class="log-foot">${esc(pie)}</p>`;
   return { cabecera, cuerpo };
-}
-
-// ---------------------------------------------------------------- guardar en GitHub (5c)
-
-/**
- * Bloque «Guardar»: la última vuelta cerrada y su botón.
- * github = { activo, repo, motivo } (el token nunca llega aquí); ui = { guardando, error }
- */
-export function guardar(vueltas, github, ui, ahora) {
-  const hoy = fechaHoy(ahora);
-  const ultima = [...vueltas].sort((a, b) => b.inicio - a.inicio)[0];
-  if (!ultima) {
-    return `<div class="wrap save"><h2 class="duo" id="h-save"><b>Guardar.</b> Todavía no hay ninguna vuelta cerrada.</h2>
-      <div><p class="save-note">Cada vuelta cerrada se puede guardar como Issue en GitHub.</p></div></div>`;
-  }
-  const v = ultima;
-  const titular = v.issue ? `La vuelta ${v.num} ya está en GitHub.` : `La vuelta ${v.num} aún no está en GitHub.`;
-  const resultado = v.estado === 'terminada' ? `${fmt(v.tiempo)} s` : 'sin END_LAP';
-  const kv = [
-    ['Repositorio', github && github.repo ? github.repo : '—'],
-    ['Vuelta', `${v.num} · ${cuando(v, hoy)}`],
-    ['Resultado', `${resultado}, ${plural(v.perdidas, 'pérdida', 'pérdidas')}`],
-    ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
-    ['Contenido', `${plural(v.mensajes + v.invalidos, 'mensaje', 'mensajes')} · ${plural(v.avisos.length, 'aviso', 'avisos')}`],
-  ].map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
-
-  const icono = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11"/></svg>';
-  let boton;
-  if (v.issue) {
-    boton = `<a class="btn" href="${esc(v.issue.url)}" target="_blank" rel="noopener">Ver Issue #${esc(v.issue.numero)}</a>`;
-  } else {
-    const activo = github && github.activo && !ui.guardando;
-    boton = `<button class="btn" type="button" data-guardar="${esc(v.id)}"${activo ? '' : ' disabled'}>${icono}` +
-      `${ui.guardando === v.id ? 'Guardando…' : 'Guardar vuelta en GitHub'}</button>`;
-  }
-
-  let nota;
-  if (ui.error) {
-    nota = `<p class="save-note err" role="alert">No se pudo guardar: ${esc(ui.error)}</p>`;
-  } else if (!github || !github.activo) {
-    nota = `<p class="save-note">Botón desactivado: ${esc(github ? github.motivo : 'esperando al puente.')}</p>`;
-  } else {
-    const guardadas = vueltas.filter(x => x.issue).sort((a, b) => b.issue.fecha - a.issue.fecha);
-    nota = guardadas.length
-      ? `<p class="save-note">Último guardado: vuelta ${guardadas[0].num} · <a href="${esc(guardadas[0].issue.url)}" target="_blank" rel="noopener">#${esc(guardadas[0].issue.numero)}</a> · ${num(hora(guardadas[0].issue.fecha, false))}</p>`
-      : '<p class="save-note">Se crea un Issue con el resumen, el Kp/Kd, los avisos y los mensajes de la vuelta.</p>';
-  }
-
-  return `<div class="wrap save">
-      <h2 class="duo" id="h-save"><b>Guardar.</b> ${esc(titular)}</h2>
-      <div><dl class="kv">${kv}</dl>${boton}${nota}</div>
-    </div>`;
 }

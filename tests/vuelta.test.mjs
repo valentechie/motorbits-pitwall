@@ -270,16 +270,16 @@ test('5a: historial con vueltas de varios días, MAX_TIME e issue', () => {
     resumenEjemplo({ id: 'd', num: 3, inicio: new Date(2026, 11, 19, 18, 42).getTime() }),
   ];
   const html = vistas.historial(vs, ahora);
-  assert.match(html, /<b>Historial\.<\/b> 3 vueltas hoy y 1 del 17 de diciembre\./);
+  assert.match(html, /<h2 class="titulo" id="h-hist">Historial<\/h2><p class="sec-meta">3 vueltas hoy y 1 del 17 de diciembre<\/p>/);
   assert.match(html, /Parada por MAX_TIME/);
   assert.match(html, /Paró a los 14,4 s/);
   assert.doesNotMatch(html, /simulad/);
   assert.match(html, /Issue #12/);
   assert.match(html, /Mejor del día/);
-  assert.match(html, /escala común, 0 a 42 s/);
+  assert.doesNotMatch(html, /escala común|Sin guardar|\d mensajes</);
   assert.ok(html.indexOf('Vuelta 3') < html.indexOf('Vuelta 2'));  // la más reciente primero
   assert.ok(!/NaN|undefined/.test(html));
-  assert.match(vistas.historial([], ahora), /Todavía no hay vueltas guardadas/);
+  assert.match(vistas.historial([], ahora), /Todavía no hay vueltas/);
 });
 
 // ---------------------------------------------------------------- 5b: ajuste del PD
@@ -351,34 +351,34 @@ test('5b: el cronómetro enseña el PD de la vuelta', () => {
 
 // ---------------------------------------------------------------- 5c: guardar en GitHub
 
-test('5c: bloque guardar según el estado', () => {
+test('5c: botón Guardar en cada tarjeta del historial', () => {
   const ahora = T0 + 60000;
   const v = resumenEjemplo({ id: 'g1', num: 4 });
+  const guardada = resumenEjemplo({ id: 'g2', num: 5, inicio: T0 + 30000,
+                                    issue: { numero: 12, url: 'https://github.com/o/r/issues/12', fecha: T0 + 50000 } });
   const activo = { activo: true, repo: 'valentechie/motorbits-pitwall', motivo: null };
+  const libre = { guardando: null, error: null, id: null };
 
-  let html = vistas.guardar([v], activo, { guardando: null, error: null }, ahora);
-  assert.match(html, /La vuelta 4 aún no está en GitHub/);
-  assert.match(html, /data-guardar="g1">/);
-  assert.match(html, /valentechie\/motorbits-pitwall/);
+  let html = vistas.historial([v, guardada], ahora, activo, libre);
+  assert.match(html, /data-guardar="g1">Guardar<\/button>/);
+  assert.match(html, /Issue #12/);
+  assert.ok(!html.includes('data-guardar="g2"'));
+  assert.ok(!html.includes('Guardar desactivado'));
+  assert.ok(!html.includes('motorbits-pitwall'));  // el repositorio ya no se enseña
+  assert.match(html, /<details class="mas lap-mas" data-k="lap-g1"><summary>Detalles<\/summary>/);
 
-  html = vistas.guardar([v], { activo: false, repo: null, motivo: 'Añade GITHUB_TOKEN a .env y reinicia el puente.' },
-                        { guardando: null, error: null }, ahora);
+  html = vistas.historial([v], ahora, { activo: false, repo: null, motivo: 'Añade GITHUB_TOKEN a .env y reinicia el puente.' }, libre);
   assert.match(html, /data-guardar="g1" disabled>/);
-  assert.match(html, /Botón desactivado: Añade GITHUB_TOKEN/);
+  assert.match(html, /Guardar desactivado: Añade GITHUB_TOKEN/);
 
-  html = vistas.guardar([v], activo, { guardando: 'g1', error: null }, ahora);
-  assert.match(html, /disabled>.*Guardando…/s);
+  html = vistas.historial([v], ahora, activo, { guardando: 'g1', error: null, id: 'g1' });
+  assert.match(html, /disabled>Guardando…/);
 
-  html = vistas.guardar([v], activo, { guardando: null, error: '<b>401</b>' }, ahora);
+  html = vistas.historial([v, guardada], ahora, activo, { guardando: null, error: '<b>401</b>', id: 'g1' });
   assert.match(html, /No se pudo guardar: &lt;b&gt;401&lt;\/b&gt;/);
+  assert.equal(html.match(/No se pudo guardar/g).length, 1);  // solo en su tarjeta
 
-  const guardada = { ...v, issue: { numero: 12, url: 'https://github.com/o/r/issues/12', fecha: T0 + 50000 } };
-  html = vistas.guardar([guardada], activo, { guardando: null, error: null }, ahora);
-  assert.match(html, /ya está en GitHub/);
-  assert.match(html, /Ver Issue #12/);
-  assert.ok(!html.includes('data-guardar'));
-
-  assert.match(vistas.guardar([], activo, { guardando: null, error: null }, ahora), /Todavía no hay ninguna vuelta cerrada/);
+  assert.equal(typeof vistas.guardar, 'undefined');
 });
 
 test('vuelta actual: una fila con pérdidas, buscando, visible, obstáculo y PING', () => {

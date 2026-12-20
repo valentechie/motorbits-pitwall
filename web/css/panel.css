@@ -441,7 +441,7 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .lap {
   scroll-snap-align: start; background: var(--card); border: 1px solid var(--card-line);
   border-radius: var(--radius); padding: 22px 22px 18px;
-  display: flex; flex-direction: column; gap: 14px; min-height: 368px;
+  display: flex; flex-direction: column; gap: 14px;
 }
 .lap-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .lap h3 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
@@ -461,9 +461,19 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .lap dd.hi { color: var(--accent-ink); font-weight: 600; }
 .lap .why { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .lap .why b { color: var(--ink); font-weight: 600; }
-.lap footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
-.lap footer .num { color: var(--ink); }
-.lap footer a { color: var(--ink); }
+.lap footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; min-height: 44px; }
+.lap-mas { font-size: 13px; color: var(--ink-2); }
+.lap-mas dl { flex: 1; margin-top: 4px; }
+.lap-issue { font-size: 14px; font-weight: 500; color: var(--ink); }
+.lap-err { font-size: 12px; color: var(--accent-ink); font-weight: 600; }
+.hist-motivo { margin-top: 4px; }
+.btn-s {
+  min-height: 36px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500;
+}
+.btn-s:hover { opacity: .86; }
+.btn-s:disabled { opacity: .38; cursor: not-allowed; }
+@media (pointer: coarse) { .btn-s { min-height: 44px; } }
 
 /* Casillas Kp / Kd (en la maqueta, en el cronómetro) */
 .pd-now { margin-top: 24px; }
@@ -577,7 +587,8 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
    Panel en vivo de solo lectura (GitHub Pages): sin PD ni Issues
    =========================================================== */
 :root[data-modo="lectura"] #pd-form,
-:root[data-modo="lectura"] #guardar-in { display: none; }
+:root[data-modo="lectura"] .lap-save,
+:root[data-modo="lectura"] .hist-motivo { display: none; }
 :root[data-modo="lectura"] .brand::after {
   content: " · en vivo, solo lectura";
   font-weight: 400;

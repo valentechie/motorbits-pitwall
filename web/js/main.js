@@ -23,7 +23,7 @@ const estado = {
   sobres: [],
   vueltas: [],  // historial guardado por el puente (resúmenes)
   github: null,                             // { activo, repo, motivo }
-  guardado: { guardando: null, error: null },
+  guardado: { guardando: null, error: null, id: null },  // id: la vuelta del último intento
   conn: { puente: false, mqtt: null, broker: null, topic: null, error: null },
 };
 
@@ -38,7 +38,6 @@ const el = {
   kp: document.getElementById('kp'),
   kd: document.getElementById('kd'),
   pdEstado: document.getElementById('pd-estado'),
-  guardar: document.getElementById('guardar-in'),
 };
 
 // Solo se toca el DOM si el HTML cambia: así no se pierde la selección ni el scroll de la tabla
@@ -60,29 +59,30 @@ function repintar() {
   poner(el.conn, vistas.conexion(estado.conn, analisis, ahora));
   poner(el.hero, vistas.protagonista(analisis, ahora));
   poner(el.mensajes, vistas.mensajes(analisis));
-  poner(el.historial, vistas.historial(estado.vueltas, ahora));
+  poner(el.historial, vistas.historial(estado.vueltas, ahora, estado.github, estado.guardado));
   const pd = vistas.ajustePD(agruparPD(estado.vueltas), ahora);
   poner(el.pdCabecera, pd.cabecera);
   poner(el.pdCuerpo, pd.cuerpo);
-  poner(el.guardar, vistas.guardar(estado.vueltas, estado.github, estado.guardado, ahora));
 }
 
 // ---------------------------------------------------------------- guardar en GitHub (5c)
 
-el.guardar.addEventListener('click', async (ev) => {
+// botón Guardar de cada tarjeta del historial (se repinta: se escucha en la sección)
+el.historial.addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-guardar]');
-  if (!b || b.disabled) return;
-  estado.guardado = { guardando: b.dataset.guardar, error: null };
+  if (!b || b.disabled || root.dataset.modo === 'lectura') return;
+  const id = b.dataset.guardar;
+  estado.guardado = { guardando: id, error: null, id };
   repintar();
   try {
-    const r = await fetch(`/api/vueltas/${encodeURIComponent(b.dataset.guardar)}/issue`, {
+    const r = await fetch(`/api/vueltas/${encodeURIComponent(id)}/issue`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
     const datos = await r.json();
     if (!r.ok && r.status !== 409) throw new Error(datos.error || `error ${r.status}`);
-    estado.guardado = { guardando: null, error: null };  // la vuelta con su issue llega por el WebSocket
+    estado.guardado = { guardando: null, error: null, id: null };  // la vuelta con su issue llega por el WebSocket
   } catch (e) {
-    estado.guardado = { guardando: null, error: e.message };
+    estado.guardado = { guardando: null, error: e.message, id };
   }
   repintar();
 });
