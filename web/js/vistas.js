@@ -95,73 +95,50 @@ function titular(an, ahora) {
   }
 }
 
+// Tramos de la barra: gris = siguiendo la línea, rojo = sin línea (tolerancia + búsqueda
+// juntas, desde la primera lectura sin línea hasta STOP_LINE_SEARCH), rayado = parado.
 function tramos(v) {
-  // [{clase, t, d, titulo, etiqueta}] de la barra «Estado»
   const res = [];
   const finEstado = v.estado === 'max_time' ? v.parada : v.fin;
   let cursor = 0;
-  const seguir = (hasta, ultima) => {
+  const seguir = (hasta) => {
     if (hasta - cursor < 0.001) return;
-    const finSeguir = ultima && v.obstaculo ? v.obstaculo.t : hasta;
-    res.push({
-      clase: 's-on', t: cursor, d: hasta - cursor, etiqueta: finSeguir - cursor,
-      titulo: `Siguiendo la línea: ${fmt(cursor)} → ${fmt(finSeguir)} s` +
-        (ultima && v.obstaculo ? '; parado al detectar el obstáculo' : ''),
-    });
+    res.push({ clase: 's-on', t: cursor, d: hasta - cursor,
+               titulo: `Siguiendo la línea de ${fmt(cursor, 1)} a ${fmt(hasta, 1)} s` });
   };
   for (const b of v.busquedas) {
     const desde = Math.max(cursor, b.desde);
-    seguir(desde, false);
-    res.push({ clase: 's-tol', t: desde, d: b.ini - desde,
-               titulo: `Tolerancia (inferida): sin línea desde ≈${fmt(b.desde)} s; LINE_LOST a los ${fmt(b.lost ?? b.ini)} s` });
-    const fin = b.fin ?? finEstado;
-    res.push({ clase: 's-srch', t: b.ini, d: Math.max(0, fin - b.ini),
-               titulo: `Búsqueda ${b.num}: INIT_LINE_SEARCH ${fmt(b.ini)} s → ` +
-                 (b.abierta ? 'sin STOP_LINE_SEARCH' : `STOP_LINE_SEARCH ${fmt(b.fin)} s (${fmt(b.dur)} s)`) });
+    seguir(desde);
+    const fin = Math.max(desde, b.fin ?? finEstado);
+    res.push({ clase: 's-off', t: desde, d: fin - desde, busqueda: b,
+               titulo: `${fmt(fin - desde, 1)} s sin línea, de ${fmt(desde, 1)} a ${fmt(fin, 1)} s` +
+                 (b.abierta ? ', sin STOP_LINE_SEARCH' : '') });
     cursor = fin;
   }
-  seguir(finEstado, true);
+  seguir(finEstado);
   if (v.estado === 'max_time' && v.fin > v.parada) {
     res.push({ clase: 's-stop', t: v.parada, d: v.fin - v.parada,
-               titulo: `Parado desde ${fmt(v.parada)} s; el ESP32 sigue mandando PING` });
+               titulo: `Parado por MAX_TIME desde ${fmt(v.parada, 1)} s` });
   }
   return res;
 }
 
-// Etiquetas de la fila «Eventos» sin que se pisen: las más importantes primero
-// (START_LAP, END_LAP o la parada, luego las búsquedas); la que no cabe se queda
-// solo con su marca y el texto en el title. Ancho estimado de una etiqueta: 20 %.
-function colocarEventos(v, dur) {
-  const W = 0.2 * dur;
-  const evs = [{ prio: 0, t: 0, html: `<b>START_LAP</b><span class="num">${hora(v.inicio)}</span>`,
-                 titulo: `START_LAP ${hora(v.inicio)}` }];
-  if (v.estado === 'terminada') {
-    evs.push({ prio: 1, t: v.tiempo, html: `<b>END_LAP</b><span class="num">${hora(v.end.recibido_en)}</span>`,
-               titulo: `END_LAP ${hora(v.end.recibido_en)}` });
-  } else if (v.estado === 'max_time') {
-    evs.push({ prio: 1, t: v.parada, html: `<b>Parada por MAX_TIME</b><span class="num">${hora(v.aPared(v.parada))}</span>`,
-               titulo: `Parada por MAX_TIME a los ${fmt(v.parada)} s` });
-  }
-  for (const b of v.busquedas) {
-    if (b.fin === null) {
-      evs.push({ prio: 2, srch: true, t: b.ini, html: `<b>Búsqueda ${b.num}${ESP}abierta</b><span class="num">${fmt(b.ini)} →</span>`,
-                 titulo: `Búsqueda ${b.num}: abierta desde ${fmt(b.ini)} s` });
-    } else {
-      evs.push({ prio: 2, srch: true, t: b.ini + b.dur / 2,
-                 html: `<b>Búsqueda ${b.num}${ESP}${fmt(b.dur)} s</b><span class="num">${fmt(b.ini)} → ${fmt(b.fin)}</span>`,
-                 titulo: `Búsqueda ${b.num}: ${fmt(b.dur)} s, de ${fmt(b.ini)} a ${fmt(b.fin)} s` });
-    }
-  }
-  const ocupados = [];
-  for (const e of [...evs].sort((a, b) => a.prio - b.prio)) {
-    let desde = e.t - W / 2;
-    if (e.t < W / 2 || e.prio === 0) { e.alinear = 'start'; desde = e.t; }
-    else if (e.t > dur - W / 2 || e.prio === 1) { e.alinear = 'end'; desde = e.t - W; }
+// Etiquetas «X s sin línea» encima de cada tramo rojo, en hasta dos alturas para que
+// no se pisen. W: ancho estimado de una etiqueta en fracción de la vuelta (≈ 16 % en
+// escritorio, ≈ 30 % en móvil); se calcula para los dos y el CSS elige.
+function etiquetasSinLinea(rojos, dur, ancho) {
+  const W = ancho * dur;
+  const ocupado = [[], []];
+  return rojos.map(x => {
+    const centro = x.t + x.d / 2;
+    let alinear = '', desde = centro - W / 2;
+    if (centro < W / 2) { alinear = ' start'; desde = x.t; }
+    else if (centro > dur - W / 2) { alinear = ' end'; desde = x.t + x.d - W; }
     const hasta = desde + W;
-    e.compacto = ocupados.some(([a, b]) => desde < b && hasta > a);
-    if (!e.compacto) ocupados.push([desde, hasta]);
-  }
-  return evs.sort((a, b) => a.t - b.t);
+    const fila = ocupado.findIndex(f => !f.some(([a, b]) => desde < b && hasta > a));
+    if (fila >= 0) ocupado[fila].push([desde, hasta]);
+    return { ...x, centro, alinear, fila };
+  });
 }
 
 function visibleDetalle(v) {
@@ -175,71 +152,80 @@ function visibleDetalle(v) {
 function lineaDeTiempo(v) {
   const dur = Math.max(v.fin, 0.5);
   const st = (t, d) => `style="--t:${t.toFixed(3)}${d !== undefined ? `;--d:${Math.max(0, d).toFixed(3)}` : ''}"`;
+  const PASO = 5;
 
   const rejilla = [];
-  for (let t = 0; t < dur; t += PING) rejilla.push(`<i class="at" ${st(t)}></i>`);
-  if (v.estado === 'terminada') rejilla.push(`<i class="at end" ${st(v.tiempo)}></i>`);
+  for (let t = PASO; t < dur; t += PASO) rejilla.push(`<i class="at" ${st(t)}></i>`);
 
-  const eventos = colocarEventos(v, dur).map(e => {
-    const clase = `at ev${e.srch ? ' srch' : ''}${e.alinear ? ' ' + e.alinear : ''}`;
-    const titulo = e.compacto ? ` title="${esc(e.titulo)}"` : '';
-    const dentro = e.compacto ? `<span class="sr">${esc(e.titulo)}</span>` : e.html;
-    return `<div class="${clase}" ${st(e.t, 0)}${titulo}>${dentro}</div>`;
+  const ts = tramos(v);
+  const rojos = ts.filter(x => x.clase === 's-off');
+  const esc_ = etiquetasSinLinea(rojos, dur, 0.16);
+  const mov = etiquetasSinLinea(rojos, dur, 0.30);
+  const etiquetas = esc_.map((x, i) => {
+    const texto = `${fmt(x.d, 1)} s sin línea`;
+    const m = mov[i];
+    // fila -1: no cabe en ninguna altura; el texto queda para lectores de pantalla y en Detalles
+    const clase = `at off-lbl e${x.fila < 0 ? 'x' : x.fila} m${m.fila < 0 ? 'x' : m.fila}${x.alinear}${m.alinear ? ' m-' + m.alinear.trim() : ''}`;
+    return `<div class="${clase}" ${st(x.centro)} title="${esc(x.titulo)}">${texto}</div>`;
   });
-
-  const barra = tramos(v).map(x => {
-    const dentro = x.clase === 's-on' && x.d / dur > 0.16
-      ? `<span class="num">${fmt(x.etiqueta)} s</span>` : '';
+  const barra = ts.map(x => {
+    let dentro = '';
+    if (x.clase === 's-on' && x.d / dur > 0.15) dentro = `<span class="num">${fmt(x.d, 1)} s</span>`;
+    if (x.clase === 's-stop' && x.d / dur > 0.15) dentro = 'parado';
     return `<div class="sp ${x.clase}" ${st(x.t, x.d)} title="${esc(x.titulo)}">${dentro}</div>`;
   }).join('');
 
-  const pings = [
-    ...v.pings.map(p => ({ t: p.t, texto: `${p.time}`, clase: '', titulo: `PING time ${p.time}` })),
-    ...v.pingsPerdidos.map(p => ({ t: p.t, texto: `<b>≈${p.slot * PING_PERIOD_MS} perdido</b>`, clase: ' lost',
-                                   titulo: `No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms` })),
-  ].sort((a, b) => a.t - b.t);
-  const marcasPing = pings.map(p => {
-    const primero = p.t / dur < 0.03 ? ' first' : p.t / dur > 0.95 ? ' last' : '';
-    return `<div class="at pg${p.clase}${primero}" ${st(p.t)} title="${esc(p.titulo)}"></div>`;
-  }).join('');
+  const marcasPing = [
+    ...v.pings.map(p => `<div class="at pg" ${st(p.t)} title="${esc(`PING a los ${fmt(p.t, 1)} s, time ${p.time}`)}"></div>`),
+    ...v.pingsPerdidos.map(p => {
+      const borde = p.t / dur < 0.04 ? ' start' : p.t / dur > 0.96 ? ' end' : '';
+      return `<div class="at pg lost${borde}" ${st(p.t)} title="${esc(`No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms`)}"><span>falta</span></div>`;
+    }),
+  ].join('');
 
-  const paso = dur <= 30 ? 2 : dur <= 60 ? 5 : 10;
   const eje = [];
-  for (let t = 0; t <= dur; t += paso) eje.push(`<span class="at${t > 0 && t / dur > 0.97 ? ' last' : ''}" ${st(t)}>${t}</span>`);
+  for (let t = 0; t <= dur + 0.001; t += PASO) {
+    const borde = t === 0 ? ' start' : t / dur > 0.97 ? ' end' : '';
+    eje.push(`<span class="at${borde}" ${st(t)}>${t} s</span>`);
+  }
 
   const leyenda = [
-    '<li><span class="sw on"></span>Línea</li>',
-    '<li><span class="sw tol"></span>Tolerancia</li>',
-    '<li><span class="sw srch"></span>Buscando</li>',
-    v.estado === 'max_time' ? '<li><span class="sw stop"></span>Parado</li>' : '',
-    '<li><span class="sw tick"></span>PING</li>',
-    '<li><span class="sw lost"></span>Perdido</li>',
+    '<li><span class="sw on"></span>Siguiendo la línea</li>',
+    '<li><span class="sw off"></span>Sin línea</li>',
+    '<li><span class="sw lost"></span>PING perdido</li>',
   ].join('');
-  // lo que antes estaba en la leyenda larga y en los números de PING, con tap en el móvil
+
+  // horas exactas, tolerancia e INIT/STOP: en el desplegable (con tap en el móvil)
+  const filas = [`<li>START_LAP a las <span class="num">${hora(v.inicio)}</span>.</li>`];
+  if (v.estado === 'terminada') filas.push(`<li>END_LAP a las <span class="num">${hora(v.end.recibido_en)}</span>, a los <span class="num">${fmt(v.tiempo)} s</span>.</li>`);
+  if (v.estado === 'max_time') filas.push(`<li>Parada por MAX_TIME a las <span class="num">${hora(v.aPared(v.parada))}</span>, a los <span class="num">${fmt(v.parada)} s</span>.</li>`);
+  for (const b of v.busquedas) {
+    const stop = b.fin === null ? 'sin STOP_LINE_SEARCH'
+      : `STOP_LINE_SEARCH a los <span class="num">${fmt(b.fin)} s</span>, <span class="num">${fmt(b.dur)} s</span> buscando`;
+    filas.push(`<li>Sin línea ${b.num}: desde <span class="num">${fmt(b.desde)} s</span>` +
+      (b.lost !== null ? `, LINE_LOST a los <span class="num">${fmt(b.lost)} s</span>` : '') +
+      `, INIT_LINE_SEARCH a los <span class="num">${fmt(b.ini)} s</span>, ${stop}.</li>`);
+  }
   const detalle = `<details class="mas tl-mas" data-k="tl"><summary>Detalles</summary><div class="mas-in"><ul>
-      <li>PING time (ms): <span class="num">${pings.map(p => p.texto).join(ESP2)}</span></li>
-      <li>Tolerancia: ${LINE_TOLERANCE_MS} ms sin línea antes de LINE_LOST (inferida).</li>
-      <li>Buscando: de INIT a STOP_LINE_SEARCH.</li>
-      <li>Rejilla: un PING esperado cada ${fmt(PING, 0)} s.</li>${visibleDetalle(v)}
+      ${filas.join('\n      ')}
+      <li>El tramo rojo incluye la tolerancia: el coche espera ${LINE_TOLERANCE_MS} ms sin línea antes de LINE_LOST e INIT_LINE_SEARCH (inferida).</li>
+      <li>PING: uno cada ${fmt(PING, 0)} s; time (ms) <span class="num">${v.pings.map(p => p.time).join(ESP2) || 'ninguno'}</span>.</li>${visibleDetalle(v)}
     </ul></div></details>`;
 
-  const resumen = `Línea de tiempo de la vuelta ${v.num}: ${fmt(v.fin)} s, ` +
-    `${plural(v.busquedas.length, 'búsqueda', 'búsquedas')} de línea y ` +
+  const resumen = `Línea de tiempo de la vuelta ${v.num}: ${fmt(v.fin, 1)} s, ` +
+    `${plural(v.busquedas.length, 'tramo', 'tramos')} sin línea y ` +
     `${plural(v.pingsPerdidos.length, 'PING perdido', 'PING perdidos')}.`;
+  const filasEtiq = (esc_.some(x => x.fila === 1) ? ' e-dos' : '') + (mov.some(x => x.fila === 1) ? ' m-dos' : '');
 
   return `
     <figure class="tl" style="--dur:${dur.toFixed(3)}" aria-label="${esc(resumen)}">
-      <div class="tl-scroll"><div class="tl-in">
+      <div class="tl-in">
         <div class="tl-grid" aria-hidden="true">${rejilla.join('')}</div>
-        <div class="tl-k k-ev" style="grid-row:1">Eventos</div>
-        <div class="tl-tr" style="grid-row:1">${eventos.join('')}</div>
-        <div class="tl-k" style="grid-row:2">Estado</div>
-        <div class="tl-tr bar" style="grid-row:2">${barra}</div>
-        <div class="tl-k k-ping" style="grid-row:3">PING</div>
-        <div class="tl-tr" style="grid-row:3">${marcasPing}</div>
-        <div class="tl-k k-ax" style="grid-row:4">t (s)</div>
-        <div class="tl-tr ax" style="grid-row:4" aria-hidden="true">${eje.join('')}</div>
-      </div></div>
+        <div class="tl-tr lbls${filasEtiq}">${etiquetas.join('')}</div>
+        <div class="tl-tr bar">${barra}</div>
+        <div class="tl-tr pings">${marcasPing}</div>
+        <div class="tl-tr ax" aria-hidden="true">${eje.join('')}</div>
+      </div>
       <div class="tl-pie"><ul class="legend">${leyenda}</ul>${detalle}</div>
     </figure>`;
 }

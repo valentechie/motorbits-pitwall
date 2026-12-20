@@ -406,3 +406,24 @@ test('vuelta actual: una fila con pérdidas, buscando, visible, obstáculo y PIN
   assert.match(html, /<h1 class="titulo" id="h-vuelta">Vuelta 1<\/h1>/);
   assert.equal(typeof vistas.enDirecto, 'undefined');
 });
+
+test('línea de tiempo: una barra gris/roja, «X s sin línea» encima de cada tramo rojo, leyenda de 3', () => {
+  const an = analizar(vueltaMaqueta(), T0 + 40000);
+  const html = vistas.protagonista(an, T0 + 40000);
+  const fig = html.slice(html.indexOf('<figure class="tl"'), html.indexOf('<details class="mas tl-mas"'));
+  const rojos = fig.match(/class="sp s-off"/g) || [];
+  assert.equal(rojos.length, an.actual.busquedas.length);
+  assert.equal((fig.match(/off-lbl[^>]*>[\d,]+ s sin línea</g) || []).length, rojos.length);
+  assert.ok(!/s-tol|s-srch|START_LAP|END_LAP|Eventos|Estado/.test(fig));
+  assert.deepEqual([...fig.matchAll(/<li><span class="sw [^"]+"><\/span>([^<]+)<\/li>/g)].map(m => m[1]),
+    ['Siguiendo la línea', 'Sin línea', 'PING perdido']);
+  assert.equal((fig.match(/class="at pg lost[^"]*"[^>]*><span>falta<\/span>/g) || []).length, an.actual.pingsPerdidos.length);
+  // eje cada 5 s
+  assert.deepEqual([...fig.matchAll(/>(\d+) s<\/span>/g)].map(m => +m[1]).slice(0, 3), [0, 5, 10]);
+  // horas exactas, tolerancia e INIT/STOP en Detalles
+  const det = html.slice(html.indexOf('<details class="mas tl-mas"'));
+  assert.match(det, /START_LAP a las/);
+  assert.match(det, /INIT_LINE_SEARCH a los/);
+  assert.match(det, /300 ms/);
+  assert.ok(!html.includes('·'));
+});
