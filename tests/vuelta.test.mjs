@@ -197,7 +197,7 @@ test('vistas: se pintan todos los escenarios sin errores', () => {
   ];
   for (const [sobres, ahora] of escenarios) {
     const an = analizar(sobres, ahora);
-    const html = vistas.protagonista(an, ahora) + vistas.enDirecto(an) + vistas.mensajes(an) +
+    const html = vistas.protagonista(an, ahora) + vistas.mensajes(an) +
       vistas.conexion({ puente: true, mqtt: 'conectado', broker: 'localhost:1883', topic: '/SETR/2026/12/' }, an, ahora);
     assert.ok(!/NaN|undefined|Infinity/.test(html), html.match(/.{60}(NaN|undefined|Infinity).{20}/)?.[0]);
   }
@@ -219,7 +219,7 @@ test('vistas: el texto del schema usa el nombre nuevo', () => {
 test('vistas: empate con la mejor vuelta', () => {
   const segunda = vueltaMaqueta().map(x => ({ ...x, recibido_en: x.recibido_en + 60000 }));
   const an = analizar([...vueltaMaqueta(), ...segunda], T0 + 100000);
-  assert.match(vistas.protagonista(an, T0 + 100000), /Mismo tiempo que la vuelta 1, la mejor\./);
+  assert.match(vistas.protagonista(an, T0 + 100000), /Igual que la vuelta 1, la mejor/);
 });
 
 // ---------------------------------------------------------------- 5a: fixtures compartidos con pitwall/vueltas.py
@@ -379,4 +379,14 @@ test('5c: bloque guardar según el estado', () => {
   assert.ok(!html.includes('data-guardar'));
 
   assert.match(vistas.guardar([], activo, { guardando: null, error: null }, ahora), /Todavía no hay ninguna vuelta cerrada/);
+});
+
+test('vuelta actual: una fila con pérdidas, buscando, visible, obstáculo y PING', () => {
+  const an = analizar(vueltaMaqueta(), T0 + 40000);
+  const html = vistas.protagonista(an, T0 + 40000);
+  assert.match(html, /<dt>Pérdidas<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<dt>Buscando<\/dt><dd>[\d,]+ s<\/dd><dd class="sub">peor [\d,]+ s de 5 s<\/dd>/);
+  assert.match(html, /<div class="hi"><dt>PING<\/dt><dd>6\/7<\/dd>/);
+  assert.match(html, /<h1 class="titulo" id="h-vuelta">Vuelta 1<\/h1>/);
+  assert.equal(typeof vistas.enDirecto, 'undefined');
 });

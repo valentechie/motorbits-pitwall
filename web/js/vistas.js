@@ -1,10 +1,7 @@
 // Pinta el panel: convierte el resultado de analizar() en HTML para cada bloque.
 // Todo texto que viene del coche o del broker pasa por esc().
 
-import {
-  PING_PERIOD_MS, MAX_TIME_MS, SLOW_DISTANCE_CM, STOP_DISTANCE_CM,
-  OBSTACLE_CONFIRM, STOP_SETTLE_MS, ALCANCE_CM, LINE_TOLERANCE_MS,
-} from './config.js';
+import { PING_PERIOD_MS, MAX_TIME_MS, LINE_TOLERANCE_MS } from './config.js';
 
 const PING = PING_PERIOD_MS / 1000;
 const MAX_TIME = MAX_TIME_MS / 1000;
@@ -76,29 +73,20 @@ export function conexion(conn, an, ahora) {
 
 function titular(an, ahora) {
   const v = an.actual;
-  if (!v) return { h1: '<b>Esperando al coche.</b>', meta: '' };
+  if (!v) return { h1: 'Esperando al coche', meta: '' };
   const sig = `esperando la vuelta ${v.num + 1}`;
+  const h1 = `Vuelta ${v.num}`;
   switch (v.estado) {
     case 'en_curso':
-      return { h1: `<b>Vuelta ${v.num}.</b> <span class="live">En curso.</span>`,
-               meta: `Empezó a las ${num(hora(v.inicio, false))}` };
-    case 'terminada': {
-      const m = an.mejor;
-      const frase = m === v ? 'Mejor tiempo de la sesión.'
-        : v.tiempo - m.tiempo < 0.0005 ? `Mismo tiempo que la vuelta ${m.num}, la mejor.`
-        : `${fmt(v.tiempo - m.tiempo)} s más lenta que la vuelta ${m.num}.`;
-      return { h1: `<b>Vuelta ${v.num}.</b> ${frase}`,
-               meta: `Terminada a las ${num(hora(v.end.recibido_en, false))} · ${sig}` };
-    }
+      return { h1: `${h1} <span class="live">En curso</span>`, meta: `Empezó a las ${num(hora(v.inicio, false))}` };
+    case 'terminada':
+      return { h1, meta: `Terminada a las ${num(hora(v.end.recibido_en, false))} · ${sig}` };
     case 'max_time':
-      return { h1: `<b>Vuelta ${v.num}.</b> Parada por MAX_TIME, sin END_LAP.`,
-               meta: `Paró a las ${num(hora(v.aPared(v.parada), false))} · ${sig}` };
+      return { h1, meta: `<b>Parada por MAX_TIME, sin END_LAP</b> · ${num(hora(v.aPared(v.parada), false))} · ${sig}` };
     case 'silencio':
-      return { h1: `<b>Vuelta ${v.num}.</b> Sin noticias del coche.`,
-               meta: `Último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
+      return { h1, meta: `<b>Sin noticias del coche</b> · último mensaje a las ${num(hora(v.ultimoMsg, false))}` };
     default:
-      return { h1: `<b>Vuelta ${v.num}.</b> Sin END_LAP.`,
-               meta: `Empezó a las ${num(hora(v.inicio, false))}` };
+      return { h1, meta: `<b>Sin END_LAP</b> · empezó a las ${num(hora(v.inicio, false))}` };
   }
 }
 
@@ -171,6 +159,14 @@ function colocarEventos(v, dur) {
   return evs.sort((a, b) => a.t - b.t);
 }
 
+function visibleDetalle(v) {
+  if (v.visible === null || !v.duracion) return '';
+  const breve = Math.max(0, v.duracion * (1 - v.visible / 100) - v.tiempoBuscando - v.tiempoTolerancia);
+  return `<li>Sin línea visible: buscando <span class="num">${fmt(v.tiempoBuscando, 2)} s</span>, ` +
+    `tolerancia <span class="num">${fmt(v.tiempoTolerancia, 2)} s</span>, ` +
+    `pérdidas de menos de ${LINE_TOLERANCE_MS} ms <span class="num">${fmt(breve, 2)} s</span>.</li>`;
+}
+
 function lineaDeTiempo(v) {
   const dur = Math.max(v.fin, 0.5);
   const st = (t, d) => `style="--t:${t.toFixed(3)}${d !== undefined ? `;--d:${Math.max(0, d).toFixed(3)}` : ''}"`;
@@ -219,7 +215,7 @@ function lineaDeTiempo(v) {
       <li>PING time (ms): <span class="num">${pings.map(p => p.texto).join(' · ')}</span></li>
       <li>Tolerancia: ${LINE_TOLERANCE_MS} ms sin línea antes de LINE_LOST (inferida).</li>
       <li>Buscando: de INIT a STOP_LINE_SEARCH.</li>
-      <li>Rejilla: un PING esperado cada ${fmt(PING, 0)} s.</li>
+      <li>Rejilla: un PING esperado cada ${fmt(PING, 0)} s.</li>${visibleDetalle(v)}
     </ul></div></details>`;
 
   const resumen = `Línea de tiempo de la vuelta ${v.num}: ${fmt(v.fin)} s, ` +
@@ -252,9 +248,16 @@ function cronometro(an) {
     ? '<p class="chrono-val none">sin END_LAP</p>'
     : `<p class="chrono-val" id="chrono-val">${fmt(v.duracion)}<small>s</small></p>`;
 
-  // la comparación con la mejor ya está en el titular; en curso se enseña la referencia
-  const delta = v.estado === 'en_curso' && mejorAnterior
-    ? `<p class="chrono-delta">Mejor: ${num(fmt(mejorAnterior.tiempo) + ' s')} (vuelta ${mejorAnterior.num})</p>` : '';
+  let delta = '';
+  const m = an.mejor;
+  if (v.estado === 'terminada' && m) {
+    delta = m === v ? 'Mejor de la sesión'
+      : v.tiempo - m.tiempo < 0.0005 ? `Igual que la vuelta ${m.num}, la mejor`
+      : `${num('+' + fmt(v.tiempo - m.tiempo) + ' s')} respecto a la vuelta ${m.num}`;
+  } else if (v.estado === 'en_curso' && mejorAnterior) {
+    delta = `Mejor: ${num(fmt(mejorAnterior.tiempo) + ' s')} (vuelta ${mejorAnterior.num})`;
+  }
+  delta = delta ? `<p class="chrono-delta">${delta}</p>` : '';
   const pd = v.kp === null || v.kd === null ? 'Sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`;
 
   return `<aside class="chrono" aria-label="Cronómetro">
@@ -263,189 +266,26 @@ function cronometro(an) {
     </aside>`;
 }
 
+// Una fila con lo que antes ocupaba la sección «En directo».
+function filaVuelta(v) {
+  const perdidas = v.busquedas.filter(b => b.lost !== null).length;
+  const celdas = [
+    ['Pérdidas', `${perdidas}`, ''],
+    ['Buscando', `${fmt(v.tiempoBuscando, 2)} s`,
+      v.busquedas.length ? `peor ${fmt(v.peorBusqueda, 2)} s de ${fmt(MAX_TIME, 0)} s` : ''],
+    ['Línea visible', v.visible === null ? '—' : `${fmt(v.visible, 2)} %`, ''],
+    ['Obstáculo', v.obstaculo ? `${v.obstaculo.distance} cm` : '—', ''],
+    ['PING', `${v.pings.length}/${v.pingsEsperados}`, ''],
+  ];
+  return `<dl class="fila">${celdas.map(([k, x, sub]) =>
+    `<div${k === 'PING' && v.pingsPerdidos.length ? ' class="hi"' : ''}><dt>${k}</dt><dd>${x}</dd>${sub ? `<dd class="sub">${sub}</dd>` : ''}</div>`).join('')}</dl>`;
+}
+
 export function protagonista(an, ahora) {
   const { h1, meta } = titular(an, ahora);
-  const cabecera = `<h1 class="duo" id="h-vuelta">${h1}</h1>${meta ? `<p class="hero-meta">${meta}</p>` : ''}`;
+  const cabecera = `<h1 class="titulo" id="h-vuelta">${h1}</h1>${meta ? `<p class="hero-meta">${meta}</p>` : ''}`;
   if (!an.actual) return cabecera;
-  return `${cabecera}<div class="stage">${lineaDeTiempo(an.actual)}${cronometro(an)}</div>`;
-}
-
-// ---------------------------------------------------------------- datos en directo
-
-function celdaBusquedas(an) {
-  const v = an.actual;
-  const n = v.busquedas.length;
-  const dur = Math.max(MAX_TIME + 0.6, ...v.busquedas.map(b => (b.total ?? 0) + 0.3));
-  const base = v.duracion ?? v.fin;
-
-  let nota = n === 0 ? 'Ninguna búsqueda en esta vuelta.'
-    : `${num(fmt(base ? 100 * v.tiempoBuscando / base : 0, 1) + ' %')} de la vuelta en ` +
-      `${plural(n, 'búsqueda', 'búsquedas')}, media ${num(fmt(v.tiempoBuscando / Math.max(1, v.busquedas.filter(b => b.dur !== null).length)) + ' s')}. ` +
-      'Las barras miden desde la primera lectura sin línea, que es lo que cuenta MAX_TIME.';
-
-  const filas = v.busquedas.map(b => {
-    const srch = b.total === null ? 0 : b.total - b.tolerancia;
-    const titulo = b.total === null ? 'Búsqueda abierta'
-      : `${fmt(b.tolerancia)} s de tolerancia + ${fmt(b.dur)} s buscando = ${fmt(b.total)} s`;
-    return `<div class="mt-row"><span>Búsqueda ${b.num}</span>
-      <div class="mt-tr" title="${esc(titulo)}">
-        <div class="sp s-tol" style="--t:0;--d:${b.tolerancia.toFixed(3)}"></div>
-        <div class="sp s-srch" style="--t:${b.tolerancia.toFixed(3)};--d:${srch.toFixed(3)}"></div>
-      </div><span class="num">${b.total === null ? 'abierta' : fmt(b.total) + ' s'}</span></div>`;
-  }).join('');
-
-  const marcas = [];
-  for (let t = 0; t <= dur; t += 1) marcas.push(`<span class="at" style="--t:${t}">${t}</span>`);
-
-  const otrasMax = an.vueltas.filter(x => x !== v && x.estado === 'max_time').map(x => x.num);
-  let peor = '';
-  if (v.estado === 'max_time') {
-    peor = `<b>Se agotó MAX_TIME: el coche paró sin enviar END_LAP</b>.`;
-  } else if (n) {
-    peor = `Peor caso ${num(fmt(v.peorBusqueda, 2) + ' s')} de ${num(fmt(MAX_TIME, 2) + ' s')}.`;
-  }
-  if (otrasMax.length) {
-    peor += ` En la ${otrasMax.length === 1 ? 'vuelta' : 'vueltas'} ${lista(otrasMax.map(String))} se agotó: <b>el coche paró sin enviar END_LAP</b>.`;
-  }
-
-  const barras = n === 0 ? '' : `
-    <div class="mt" style="--dur:${dur.toFixed(2)};--lim:${MAX_TIME}">
-      <div class="mt-wrap">${filas}
-        <div class="mt-scale" aria-hidden="true"><span></span><div class="tr">${marcas.join('')}</div><span></span></div>
-        <div class="mt-lim"><span>MAX_TIME ${fmt(MAX_TIME, 0)} s</span></div>
-      </div>
-    </div>`;
-
-  return `<div class="m m-a">
-      <p class="lbl">Tiempo buscando la línea</p>
-      <p class="val">${fmt(v.tiempoBuscando)}<small>s</small></p>
-      <p class="note">${nota}</p>
-      ${barras}
-      ${peor ? `<p class="note">${peor}</p>` : ''}
-    </div>`;
-}
-
-function celdaPerdidas(an) {
-  const v = an.actual;
-  const lost = v.busquedas.filter(b => b.lost !== null).map(b => b.lost);
-  const previas = an.vueltas.filter(x => x !== v).slice(-3).reverse()
-    .map(x => `vuelta ${x.num}: ${x.busquedas.filter(b => b.lost !== null).length}`);
-  const prev = previas.length ? ' ' + previas.join(' · ').replace(/^v/, 'V') + '.' : '';
-  const nota = lost.length
-    ? `LINE_LOST a los ${lista(lost.map(t => num(fmt(t) + ' s')))}.${prev}`
-    : `Sin pérdidas de más de ${LINE_TOLERANCE_MS} ms.${prev}`;
-  return `<div class="m"><p class="lbl">Pérdidas de línea</p><p class="val">${lost.length}</p><p class="note">${nota}</p></div>`;
-}
-
-function celdaVisible(an) {
-  const v = an.actual;
-  if (v.visible === null) {
-    return `<div class="m"><p class="lbl">Línea visible</p><p class="val">—</p>
-      <p class="note">Llega con VISIBLE_LINE, justo después de END_LAP.</p></div>`;
-  }
-  const T = v.duracion;
-  const srch = 100 * v.tiempoBuscando / T;
-  const tol = 100 * v.tiempoTolerancia / T;
-  const breve = Math.max(0, 100 - v.visible - srch - tol);
-  const visible = Math.min(v.visible, 100);
-  const tramosMeter = [
-    ['ok', 0, visible], ['srch', visible, srch], ['tol', visible + srch, tol], ['brief', visible + srch + tol, breve],
-  ].filter(([, , d]) => d > 0.01)
-    .map(([c, t, d]) => `<div class="sp ${c}" style="--t:${t.toFixed(2)};--d:${d.toFixed(2)}"></div>`).join('');
-  const etiqueta = `${fmt(v.visible, 2)} % visible; ${fmt(srch, 2)} % buscando; ${fmt(tol, 2)} % de tolerancia; ${fmt(breve, 2)} % en pérdidas breves`;
-  return `<div class="m"><p class="lbl">Línea visible</p><p class="val">${fmt(v.visible, 2)}<small>%</small></p>
-      <div class="meter" style="--dur:100" role="img" aria-label="${etiqueta}">${tramosMeter}</div>
-      <dl class="split">
-        <dt>Buscando</dt><dd>${fmt(v.tiempoBuscando, 2)} s</dd>
-        <dt>Tolerancia</dt><dd>${fmt(v.tiempoTolerancia, 2)} s</dd>
-        <dt>Pérdidas &lt; ${LINE_TOLERANCE_MS} ms</dt><dd>${fmt(breve * T / 100, 2)} s</dd>
-      </dl></div>`;
-}
-
-function celdaObstaculo(an) {
-  const v = an.actual;
-  const nota = `Frena desde ${SLOW_DISTANCE_CM} cm, para con ${OBSTACLE_CONFIRM} lecturas ≤ ${STOP_DISTANCE_CM} cm y mide ${STOP_SETTLE_MS} ms después.`;
-  if (!v.obstaculo) {
-    return `<div class="m"><p class="lbl">Distancia del obstáculo</p><p class="val">—</p><p class="note">${nota}</p></div>`;
-  }
-  const d = v.obstaculo.distance;
-  const pos = Math.min(d, ALCANCE_CM);
-  return `<div class="m"><p class="lbl">Distancia del obstáculo</p><p class="val">${d}<small>cm</small></p>
-      <div class="scale" style="--dur:${ALCANCE_CM};--stop:${STOP_DISTANCE_CM}" role="img"
-           aria-label="Parado a ${d} cm. Frena desde ${SLOW_DISTANCE_CM} cm y confirma la parada a ${STOP_DISTANCE_CM} cm. Alcance del sensor, unos ${ALCANCE_CM} cm.">
-        <div class="base"></div><div class="zone"></div>
-        <div class="at mark" style="--t:${STOP_DISTANCE_CM}"><span>${STOP_DISTANCE_CM}</span></div>
-        <div class="at mark" style="--t:${SLOW_DISTANCE_CM}"><span>${SLOW_DISTANCE_CM}</span></div>
-        <div class="at mark" style="--t:${ALCANCE_CM};margin-left:-1px"><span style="transform:translateX(-100%)">${ALCANCE_CM} cm</span></div>
-        <div class="at here" style="--t:${pos}"><span>${d}</span></div>
-      </div><p class="note">${nota}</p></div>`;
-}
-
-function celdaPings(v) {
-  const recibidos = v.pings.length;
-  const perdidos = new Set(v.pingsPerdidos.map(p => p.slot));
-  const n = Math.min(v.pingsEsperados, 24);
-  const iconos = Array.from({ length: n }, (_, k) => `<i${perdidos.has(k) ? ' class="lost"' : ''}></i>`).join('');
-  let nota;
-  if (v.pingsPerdidos.length === 1) {
-    const p = v.pingsPerdidos[0];
-    const ant = v.pings.filter(x => x.time < p.slot * PING_PERIOD_MS).map(x => x.time).sort((a, b) => b - a)[0];
-    const sig = v.pings.filter(x => x.time > p.slot * PING_PERIOD_MS).map(x => x.time).sort((a, b) => a - b)[0];
-    nota = `Falta el de ${num('≈' + miles(p.slot * PING_PERIOD_MS) + ' ms')}` +
-      (ant !== undefined && sig !== undefined ? `, entre ${ant} y ${sig}.` : '.');
-  } else if (v.pingsPerdidos.length > 1) {
-    nota = `Faltan ${v.pingsPerdidos.length}: ${lista(v.pingsPerdidos.map(p => num('≈' + miles(p.slot * PING_PERIOD_MS))))} ms.`;
-  } else {
-    nota = v.estado === 'en_curso' ? `Ninguno perdido por ahora; uno cada ${fmt(PING, 0)} s.` : 'Ninguno perdido.';
-  }
-  const aria = `${v.pingsEsperados} PING esperados; ${plural(v.pingsPerdidos.length, 'no llegó', 'no llegaron')}`;
-  return `<div class="m"><p class="lbl">PING recibidos</p><p class="val">${recibidos}<small>de ${v.pingsEsperados}</small></p>
-      <div class="pings" role="img" aria-label="${aria}">${iconos}</div><p class="note">${nota}</p></div>`;
-}
-
-function celdaIntervalos(v) {
-  const iv = v.intervalos;
-  if (iv.length === 0) {
-    return `<div class="m m-f"><p class="lbl">Intervalo medio entre PING</p><p class="val">—</p>
-      <p class="note">Hacen falta al menos dos PING.</p></div>`;
-  }
-  const media = iv.reduce((a, b) => a + b, 0) / iv.length;
-  const normales = iv.filter(x => x < 1.5 * PING);
-  const mediaNormal = normales.length ? normales.reduce((a, b) => a + b, 0) / normales.length : null;
-  const maximo = Math.max(...iv);
-  const escala = Math.max(2 * PING, maximo);
-  const visibles = iv.slice(-8);
-  const cols = visibles.map(x => `<div class="col${x >= 1.5 * PING ? ' hi' : ''}" style="--v:${x.toFixed(3)}"><i></i>${fmt(x, 2)}</div>`).join('');
-  let nota = `Esperado ${num(fmt(PING, 2) + ' s')}.`;
-  if (mediaNormal !== null && normales.length < iv.length) {
-    nota += ` Sin los huecos de PING perdidos, ${num(fmt(mediaNormal, 2) + ' s')}; máximo ${num(fmt(maximo, 2) + ' s')}.`;
-  } else {
-    nota += ` Máximo ${num(fmt(maximo, 2) + ' s')}.`;
-  }
-  if (visibles.length < iv.length) nota += ` Se ven los ${visibles.length} últimos.`;
-  return `<div class="m m-f"><p class="lbl">Intervalo medio entre PING</p>
-      <div class="row">
-        <div><p class="val">${fmt(media, 2)}<small>s</small></p><p class="note" style="margin-top:12px">${nota}</p></div>
-        <div class="cols" style="--max:${escala.toFixed(3)};--ref:${PING}" role="img" aria-label="Intervalos: ${visibles.map(x => fmt(x, 2)).join('; ')} segundos">
-          <div class="ref"><span>${fmt(PING, 2)} esperado</span></div>${cols}
-        </div>
-      </div></div>`;
-}
-
-export function enDirecto(an) {
-  const v = an.actual;
-  if (!v) return '';
-  const ultimo = v.sobres[v.sobres.length - 1];
-  const accion = ultimo.valido ? ultimo.msg.action : 'un mensaje inválido';
-  const dur = v.duracion ?? v.fin;
-  return `
-    <div class="sec-head">
-      <h2 class="duo" id="h-datos"><b>En directo.</b> Vuelta ${v.num}: ${plural(v.validos, 'mensaje válido', 'mensajes válidos')} en ${fmt(dur, 1)} s.</h2>
-      <p class="sec-meta">Último dato: ${esc(accion)} a las ${num(hora(ultimo.recibido_en))}</p>
-    </div>
-    <div class="metrics">
-      ${celdaBusquedas(an)}${celdaPerdidas(an)}${celdaVisible(an)}${celdaObstaculo(an)}${celdaPings(v)}${celdaIntervalos(v)}
-    </div>`;
+  return `${cabecera}<div class="stage">${lineaDeTiempo(an.actual)}${cronometro(an)}</div>${filaVuelta(an.actual)}`;
 }
 
 // ---------------------------------------------------------------- mensajes y avisos

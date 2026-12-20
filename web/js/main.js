@@ -30,8 +30,6 @@ const estado = {
 const el = {
   conn: document.getElementById('conn'),
   hero: document.getElementById('hero'),
-  datos: document.getElementById('datos'),
-  datosIn: document.getElementById('datos-in'),
   mensajes: document.getElementById('mensajes-in'),
   historial: document.getElementById('historial-in'),
   pdCabecera: document.getElementById('pd-cabecera'),
@@ -61,8 +59,6 @@ function repintar() {
   analisis = analizar(estado.sobres, ahora);
   poner(el.conn, vistas.conexion(estado.conn, analisis, ahora));
   poner(el.hero, vistas.protagonista(analisis, ahora));
-  el.datos.hidden = !analisis.actual;
-  poner(el.datosIn, vistas.enDirecto(analisis));
   poner(el.mensajes, vistas.mensajes(analisis));
   poner(el.historial, vistas.historial(estado.vueltas, ahora));
   const pd = vistas.ajustePD(agruparPD(estado.vueltas), ahora);

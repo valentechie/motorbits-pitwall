@@ -64,24 +64,23 @@ button { font: inherit; color: inherit; }
 :root[data-theme="dark"] .lbl { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Titulares en dos tonos, a lo Apple Store */
-.duo {
-  font-size: clamp(30px, 4.2vw, 50px);
-  line-height: 1.08;
-  letter-spacing: -.022em;
+/* Títulos de una línea (.titulo); .duo queda para los que aún no se han pasado */
+.titulo, .duo {
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.018em;
   font-weight: 700;
-  color: var(--ink-2);
-  text-wrap: balance;
+  color: var(--ink);
 }
-.duo b { color: var(--ink); font-weight: inherit; }
+.duo b { font-weight: inherit; }
 
-.sec { padding-block: clamp(72px, 10vw, 136px); }
+.sec { padding-block: clamp(48px, 7vw, 96px); }
 .band { background: var(--bg-alt); }
 .sec-head {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
   gap: 16px 48px; margin-bottom: clamp(28px, 4vw, 52px);
 }
-.sec-head .duo { max-width: 21em; flex: 1 1 520px; font-size: clamp(28px, 3.6vw, 44px); }
+.sec-head .duo, .sec-head .titulo { flex: 1 1 auto; }
 .sec-meta { font-size: 13px; color: var(--ink-2); }
 .sec-meta .num { color: var(--ink); }
 
@@ -135,10 +134,22 @@ button { font: inherit; color: inherit; }
 /* =====================================================================
    2. Protagonista: línea de tiempo + cronómetro
    ===================================================================== */
-.hero { padding-block: clamp(40px, 6vw, 84px) clamp(72px, 10vw, 136px); }
-.hero h1 { font-size: clamp(36px, 5.4vw, 66px); }
-.hero-meta { margin-top: 14px; font-size: 15px; color: var(--ink-2); }
+.hero { padding-block: clamp(32px, 4vw, 56px) clamp(48px, 7vw, 96px); }
+.hero h1 { font-size: clamp(28px, 3.4vw, 40px); }
+.hero-meta { margin-top: 8px; font-size: 15px; color: var(--ink-2); }
 .hero-meta .num { color: var(--ink); }
+.hero-meta b { color: var(--accent-ink); font-weight: 600; }
+
+/* Fila compacta de la vuelta */
+.fila {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 24px;
+  margin-top: clamp(28px, 3.4vw, 44px); padding-top: 20px; border-top: 1px solid var(--line);
+}
+.fila dt { font-size: 12px; color: var(--ink-2); }
+.fila dd { margin-top: 4px; font: 500 clamp(20px, 2vw, 26px) var(--mono); letter-spacing: -.03em; }
+.fila dd.sub { margin-top: 2px; font: 12px var(--font); letter-spacing: 0; color: var(--ink-2); }
+.fila .hi dd:not(.sub) { color: var(--accent-ink); }
+@media (max-width: 760px) { .fila { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .stage {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
@@ -402,7 +413,10 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 /* Estados sin datos (no están en la maqueta) */
 .empty { font-size: 15px; color: var(--ink-2); padding: 18px 0; }
 .chrono-val.none { font-size: clamp(34px, 3vw, 44px); color: var(--ink-2); letter-spacing: -.03em; }
-.hero .live { color: var(--accent-ink); }
+.hero .live {
+  display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--accent-ink); background: var(--accent-soft);
+}
 
 /* =====================================================================
    5. Historial (fila horizontal)
