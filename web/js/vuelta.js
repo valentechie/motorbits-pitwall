@@ -83,6 +83,10 @@ function anadir(v, s) {
   }
 }
 
+
+/** Las vueltas del simulador (puente con broker local) no se enseñan en el panel. */
+export const esSimulada = (v) => v?.origen === 'local';
+
 /** Reparte los sobres en bloques: vueltas (desde un START_LAP válido) y mensajes fuera de vuelta. */
 export function repartir(sobres) {
   const vueltas = [];
@@ -336,9 +340,8 @@ const ms = (x) => Math.round(x * 1000);  // comparar tiempos al milisegundo
  * medio entre las que tienen al menos 2 vueltas completas; si empatan, menos pérdidas
  * medias; si aún empatan, se marcan todas como empatadas. No propone valores nuevos.
  */
-export function agruparPD(resumenes, { incluirSimuladas = false } = {}) {
-  const simuladas = resumenes.filter(v => v.origen === 'local').length;
-  const usadas = resumenes.filter(v => incluirSimuladas || v.origen !== 'local');
+export function agruparPD(resumenes) {
+  const usadas = resumenes;
   const sinPD = usadas.filter(v => v.kp === null || v.kd === null || v.kp === undefined || v.kd === undefined).length;
 
   const grupos = new Map();
@@ -377,5 +380,5 @@ export function agruparPD(resumenes, { incluirSimuladas = false } = {}) {
   else if (!candidatas.length) estado = 'faltan';
   else if (mejores.length > 1) estado = 'empate';
 
-  return { combos, mejores, estado, cumplen: candidatas.length, simuladas, incluirSimuladas, sinPD };
+  return { combos, mejores, estado, cumplen: candidatas.length, sinPD };
 }

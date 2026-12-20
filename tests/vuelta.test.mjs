@@ -259,7 +259,7 @@ function resumenEjemplo(extra) {
     mensajes: 18, invalidos: 0, avisos: [], issue: null, ...extra };
 }
 
-test('5a: historial con vueltas de varios días, MAX_TIME, simulada e issue', () => {
+test('5a: historial con vueltas de varios días, MAX_TIME e issue', () => {
   const ahora = new Date(2026, 11, 19, 19, 0).getTime();
   const vs = [
     resumenEjemplo({ id: 'a', fecha: '2026-12-17', inicio: new Date(2026, 11, 17, 19, 12).getTime() }),
@@ -267,13 +267,13 @@ test('5a: historial con vueltas de varios días, MAX_TIME, simulada e issue', ()
                      issue: { numero: 12, url: 'https://github.com/valentechie/motorbits-pitwall/issues/12' } }),
     resumenEjemplo({ id: 'c', num: 2, estado: 'max_time', tiempo: null, parada: 14.418, fin: 40,
                      busquedas: [{ ini: 9.722, dur: 4.696, total: 5 }], inicio: new Date(2026, 11, 19, 18, 39).getTime() }),
-    resumenEjemplo({ id: 'd', num: 3, origen: 'local', inicio: new Date(2026, 11, 19, 18, 42).getTime() }),
+    resumenEjemplo({ id: 'd', num: 3, inicio: new Date(2026, 11, 19, 18, 42).getTime() }),
   ];
   const html = vistas.historial(vs, ahora);
   assert.match(html, /<b>Historial\.<\/b> 3 vueltas hoy y 1 del 17 de diciembre\./);
   assert.match(html, /Parada por MAX_TIME/);
   assert.match(html, /Paró a los 14,4 s/);
-  assert.match(html, /· simulada/);
+  assert.doesNotMatch(html, /simulad/);
   assert.match(html, /Issue #12/);
   assert.match(html, /Mejor del día/);
   assert.match(html, /escala común, 0 a 42 s/);
@@ -284,7 +284,7 @@ test('5a: historial con vueltas de varios días, MAX_TIME, simulada e issue', ()
 
 // ---------------------------------------------------------------- 5b: ajuste del PD
 
-import { agruparPD } from '../web/js/vuelta.js';
+import { agruparPD, esSimulada } from '../web/js/vuelta.js';
 
 let idPd = 0;
 const lap = (kp, kd, tiempo, perdidas = 2, extra = {}) => resumenEjemplo({
@@ -332,13 +332,14 @@ test('5b: sin datos suficientes lo dice y no elige nada', () => {
   assert.match(vistas.ajustePD(g, T0).cabecera, /Todavía no hay vueltas con Kp y Kd/);
 });
 
-test('5b: simuladas y vueltas sin Kp/Kd', () => {
-  const vs = [lap(1, 1, 30, 2, { origen: 'local' }), lap(1, 1, 31, 2, { origen: 'local' }), lap(null, null, 29)];
-  let g = agruparPD(vs);
-  assert.deepEqual([g.estado, g.simuladas, g.sinPD], ['vacio', 2, 1]);
-  g = agruparPD(vs, { incluirSimuladas: true });
-  assert.equal(g.estado, 'ok');
-  assert.match(vistas.ajustePD(agruparPD([...vs, lap(2, 2, 30)]), T0).cuerpo, /2 vueltas simuladas no cuentan/);
+test('5b: las simuladas no se enseñan; vueltas sin Kp/Kd', () => {
+  assert.equal(esSimulada(lap(1, 1, 30, 2, { origen: 'local' })), true);
+  assert.equal(esSimulada(lap(1, 1, 30, 2)), false);
+  const vs = [lap(1, 1, 30, 2), lap(1, 1, 31, 2), lap(null, null, 29)];
+  const g = agruparPD(vs);
+  assert.deepEqual([g.estado, g.sinPD, 'simuladas' in g], ['ok', 1, false]);
+  const pd = vistas.ajustePD(g, T0);
+  assert.doesNotMatch(pd.cabecera + pd.cuerpo, /simulad/i);
 });
 
 test('5b: el cronómetro enseña el PD de la vuelta', () => {

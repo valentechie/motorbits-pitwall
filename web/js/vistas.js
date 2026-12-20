@@ -575,7 +575,6 @@ function mejoresDelDia(vueltas) {
 
 function tarjeta(v, escala, mejores, hoy) {
   const completa = v.estado === 'terminada';
-  const sim = v.origen === 'local' ? ' <span class="sim">· simulada</span>' : '';
   let etiqueta = '<p class="tag">&nbsp;</p>';
   if (v.estado === 'max_time') etiqueta = '<p class="tag tag-bug">Parada por MAX_TIME</p>';
   else if (!completa) etiqueta = '<p class="tag tag-bug">Sin END_LAP</p>';
@@ -619,7 +618,7 @@ function tarjeta(v, escala, mejores, hoy) {
     ? `<a href="${esc(v.issue.url)}" target="_blank" rel="noopener">Issue #${esc(v.issue.numero)}</a>` : '<span>Sin guardar</span>';
 
   return `<article class="lap">
-      <div class="lap-h"><h3>Vuelta ${v.num}</h3><span class="when">${cuando(v, hoy)}${sim}</span></div>
+      <div class="lap-h"><h3>Vuelta ${v.num}</h3><span class="when">${cuando(v, hoy)}</span></div>
       ${etiqueta}${tiempo}${mini}${porque}<dl>${dl}</dl>
       <footer>${guardada}<span>${plural(v.mensajes, 'mensaje', 'mensajes')}</span></footer>
     </article>`;
@@ -685,7 +684,6 @@ export function ajustePD(g, ahora) {
   const hoy = fechaHoy(ahora);
   const n = g.combos.reduce((a, c) => a + c.vueltas.length, 0);
   const notas = [];
-  if (g.simuladas && !g.incluirSimuladas) notas.push(`${plural(g.simuladas, 'simulada fuera', 'simuladas fuera')}`);
   if (g.sinPD) notas.push(`${g.sinPD} sin Kp/Kd`);
   const meta = `${plural(n, 'vuelta', 'vueltas')} en ${plural(g.combos.length, 'combinación', 'combinaciones')}` +
     (notas.length ? ` · ${notas.join(' · ')}` : '');
@@ -767,8 +765,7 @@ export function ajustePD(g, ahora) {
         <td${c.incompletas ? ' class="hi"' : ''}>${c.incompletas}</td><td class="st">${criterio}</td></tr>`;
   }).join('');
 
-  const pie = 'Incompleta: vuelta sin END_LAP. Cuenta en Vueltas e Incompletas, no en las medias.' +
-    (g.simuladas && !g.incluirSimuladas ? ` ${plural(g.simuladas, 'vuelta simulada no cuenta', 'vueltas simuladas no cuentan')}: activa «Incluir vueltas simuladas».` : '');
+  const pie = 'Incompleta: vuelta sin END_LAP. Cuenta en Vueltas e Incompletas, no en las medias.';
 
   const cuerpo = `
     <div class="pd-top">
@@ -806,7 +803,7 @@ export function guardar(vueltas, github, ui, ahora) {
   const resultado = v.estado === 'terminada' ? `${fmt(v.tiempo)} s` : 'sin END_LAP';
   const kv = [
     ['Repositorio', github && github.repo ? github.repo : '—'],
-    ['Vuelta', `${v.num} · ${cuando(v, hoy)}${v.origen === 'local' ? ' · simulada' : ''}`],
+    ['Vuelta', `${v.num} · ${cuando(v, hoy)}`],
     ['Resultado', `${resultado}, ${plural(v.perdidas, 'pérdida', 'pérdidas')}`],
     ['PD', v.kp === null || v.kd === null ? 'sin Kp/Kd' : `Kp ${v.kp} · Kd ${v.kd}`],
     ['Contenido', `${plural(v.mensajes + v.invalidos, 'mensaje', 'mensajes')} · ${plural(v.avisos.length, 'aviso', 'avisos')}`],

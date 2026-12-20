@@ -1,7 +1,7 @@
 // Arranque del panel: tema, conexión con el puente y repintado.
 
 import { conectar } from './conexion.js';
-import { analizar, agruparPD } from './vuelta.js';
+import { analizar, agruparPD, esSimulada } from './vuelta.js';
 import * as vistas from './vistas.js';
 
 // ---------------------------------------------------------------- tema (igual que la maqueta)
@@ -21,7 +21,6 @@ pintarTema();
 const estado = {
   sobres: [],
   vueltas: [],  // historial guardado por el puente (resúmenes)
-  incluirSimuladas: false,
   github: null,                             // { activo, repo, motivo }
   guardado: { guardando: null, error: null },
   conn: { puente: false, mqtt: null, broker: null, topic: null, error: null },
@@ -40,7 +39,6 @@ const el = {
   kp: document.getElementById('kp'),
   kd: document.getElementById('kd'),
   pdEstado: document.getElementById('pd-estado'),
-  pdSim: document.getElementById('pd-sim'),
   guardar: document.getElementById('guardar-in'),
 };
 
@@ -63,7 +61,7 @@ function repintar() {
   poner(el.datosIn, vistas.enDirecto(analisis));
   poner(el.mensajes, vistas.mensajes(analisis));
   poner(el.historial, vistas.historial(estado.vueltas, ahora));
-  const pd = vistas.ajustePD(agruparPD(estado.vueltas, { incluirSimuladas: estado.incluirSimuladas }), ahora);
+  const pd = vistas.ajustePD(agruparPD(estado.vueltas), ahora);
   poner(el.pdCabecera, pd.cabecera);
   poner(el.pdCuerpo, pd.cuerpo);
   poner(el.guardar, vistas.guardar(estado.vueltas, estado.github, estado.guardado, ahora));
@@ -129,13 +127,6 @@ el.pdForm.addEventListener('submit', (ev) => { ev.preventDefault(); enviarPd(); 
 el.kp.addEventListener('change', enviarPd);
 el.kd.addEventListener('change', enviarPd);
 
-try { estado.incluirSimuladas = localStorage.getItem('pitwall-simuladas') === '1'; } catch (e) { /* modo privado */ }
-el.pdSim.checked = estado.incluirSimuladas;
-el.pdSim.addEventListener('change', () => {
-  estado.incluirSimuladas = el.pdSim.checked;
-  try { localStorage.setItem('pitwall-simuladas', estado.incluirSimuladas ? '1' : '0'); } catch (e) { /* modo privado */ }
-  repintar();
-});
 
 // Flechas del historial (el contenido se repinta, así que se escucha en la sección)
 el.historial.addEventListener('click', (ev) => {
@@ -164,7 +155,7 @@ function cronometro() {
 conectar({
   alAbrir(hola) {
     estado.sobres = hola.historial;
-    estado.vueltas = hola.vueltas || [];
+    estado.vueltas = (hola.vueltas || []).filter(v => !esSimulada(v));
     if (hola.pd) { mostrarPd(hola.pd); avisoPd(AYUDA_PD); }
     estado.github = hola.github || null;
     estado.conn = { ...hola.estado, puente: true };
@@ -179,6 +170,7 @@ conectar({
     repintar();
   },
   alVuelta(resumen) {
+    if (esSimulada(resumen)) return;  // las del simulador no se enseñan
     const i = estado.vueltas.findIndex(v => v.id === resumen.id);
     if (i >= 0) estado.vueltas[i] = resumen;
     else estado.vueltas.push(resumen);

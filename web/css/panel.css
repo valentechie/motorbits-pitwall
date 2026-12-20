@@ -430,7 +430,6 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .lap footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-2); }
 .lap footer .num { color: var(--ink); }
 .lap footer a { color: var(--ink); }
-.lap .sim { color: var(--ink-2); font-weight: 400; }
 
 /* Casillas Kp / Kd (en la maqueta, en el cronómetro) */
 .pd-now { margin-top: 24px; }
@@ -514,12 +513,10 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
   .pc-k { font-size: 12px; }
   .pd-chart .legend { padding-left: 0; }
 }
-/* Formulario del PD activo y el interruptor de simuladas (no están en la maqueta) */
+/* Formulario del PD activo (no está en la maqueta) */
 .pd-form { display: grid; grid-template-columns: minmax(0, 420px) auto; gap: 12px 40px; align-items: end; margin-bottom: clamp(36px, 5vw, 64px); }
 .pd-form .pd-now { margin-top: 0; }
 .pd-hint.err { color: var(--accent-ink); font-weight: 600; }
-.pd-sim { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; min-height: 48px; }
-.pd-sim input { width: 18px; height: 18px; accent-color: var(--ink); }
 @media (max-width: 700px) { .pd-form { grid-template-columns: minmax(0, 1fr); } }
 
 /* =====================================================================
