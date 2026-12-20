@@ -154,9 +154,6 @@ function lineaDeTiempo(v) {
   const st = (t, d) => `style="--t:${t.toFixed(3)}${d !== undefined ? `;--d:${Math.max(0, d).toFixed(3)}` : ''}"`;
   const PASO = 5;
 
-  const rejilla = [];
-  for (let t = PASO; t < dur; t += PASO) rejilla.push(`<i class="at" ${st(t)}></i>`);
-
   const ts = tramos(v);
   const rojos = ts.filter(x => x.clase === 's-off');
   const esc_ = etiquetasSinLinea(rojos, dur, 0.16);
@@ -175,12 +172,11 @@ function lineaDeTiempo(v) {
     return `<div class="sp ${x.clase}" ${st(x.t, x.d)} title="${esc(x.titulo)}">${dentro}</div>`;
   }).join('');
 
+  // PING: dientes pegados al borde inferior de la barra; el perdido, rojo, más largo y grueso
+  const borde = (t) => t / dur < 0.01 ? ' start' : t / dur > 0.99 ? ' end' : '';
   const marcasPing = [
-    ...v.pings.map(p => `<div class="at pg" ${st(p.t)} title="${esc(`PING a los ${fmt(p.t, 1)} s, time ${p.time}`)}"></div>`),
-    ...v.pingsPerdidos.map(p => {
-      const borde = p.t / dur < 0.04 ? ' start' : p.t / dur > 0.96 ? ' end' : '';
-      return `<div class="at pg lost${borde}" ${st(p.t)} title="${esc(`No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms`)}"><span>falta</span></div>`;
-    }),
+    ...v.pings.map(p => `<i class="at pg${borde(p.t)}" ${st(p.t)} title="${esc(`PING a los ${fmt(p.t, 1)} s, time ${p.time}`)}"></i>`),
+    ...v.pingsPerdidos.map(p => `<i class="at pg lost${borde(p.t)}" ${st(p.t)} title="${esc(`No llegó el PING esperado hacia los ${miles(p.slot * PING_PERIOD_MS)} ms`)}"></i>`),
   ].join('');
 
   const eje = [];
@@ -192,7 +188,8 @@ function lineaDeTiempo(v) {
   const leyenda = [
     '<li><span class="sw on"></span>Siguiendo la línea</li>',
     '<li><span class="sw off"></span>Sin línea</li>',
-    '<li><span class="sw lost"></span>PING perdido</li>',
+    '<li><span class="sw pg"></span>PING</li>',
+    '<li><span class="sw pg lost"></span>PING perdido</li>',
   ].join('');
 
   // horas exactas, tolerancia e INIT/STOP: en el desplegable (con tap en el móvil)
@@ -220,10 +217,8 @@ function lineaDeTiempo(v) {
   return `
     <figure class="tl" style="--dur:${dur.toFixed(3)}" aria-label="${esc(resumen)}">
       <div class="tl-in">
-        <div class="tl-grid" aria-hidden="true">${rejilla.join('')}</div>
         <div class="tl-tr lbls${filasEtiq}">${etiquetas.join('')}</div>
-        <div class="tl-tr bar">${barra}</div>
-        <div class="tl-tr pings">${marcasPing}</div>
+        <div class="tl-tr barra"><div class="bar">${barra}</div><div class="pings">${marcasPing}</div></div>
         <div class="tl-tr ax" aria-hidden="true">${eje.join('')}</div>
       </div>
       <div class="tl-pie"><ul class="legend">${leyenda}</ul>${detalle}</div>

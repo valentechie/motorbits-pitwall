@@ -407,7 +407,7 @@ test('vuelta actual: una fila con pérdidas, buscando, visible, obstáculo y PIN
   assert.equal(typeof vistas.enDirecto, 'undefined');
 });
 
-test('línea de tiempo: una barra gris/roja, «X s sin línea» encima de cada tramo rojo, leyenda de 3', () => {
+test('línea de tiempo: barra gris/roja con dientes de PING, «X s sin línea» encima, leyenda de 4', () => {
   const an = analizar(vueltaMaqueta(), T0 + 40000);
   const html = vistas.protagonista(an, T0 + 40000);
   const fig = html.slice(html.indexOf('<figure class="tl"'), html.indexOf('<details class="mas tl-mas"'));
@@ -416,8 +416,13 @@ test('línea de tiempo: una barra gris/roja, «X s sin línea» encima de cada t
   assert.equal((fig.match(/off-lbl[^>]*>[\d,]+ s sin línea</g) || []).length, rojos.length);
   assert.ok(!/s-tol|s-srch|START_LAP|END_LAP|Eventos|Estado/.test(fig));
   assert.deepEqual([...fig.matchAll(/<li><span class="sw [^"]+"><\/span>([^<]+)<\/li>/g)].map(m => m[1]),
-    ['Siguiendo la línea', 'Sin línea', 'PING perdido']);
-  assert.equal((fig.match(/class="at pg lost[^"]*"[^>]*><span>falta<\/span>/g) || []).length, an.actual.pingsPerdidos.length);
+    ['Siguiendo la línea', 'Sin línea', 'PING', 'PING perdido']);
+  // PING: un diente por recibido y uno rojo por perdido, dentro de la barra; sin «falta» ni rejilla
+  const barra = fig.slice(fig.indexOf('<div class="tl-tr barra">'), fig.indexOf('<div class="tl-tr ax"'));
+  assert.equal((barra.match(/<i class="at pg( start| end)?"/g) || []).length, an.actual.pings.length);
+  assert.equal((barra.match(/<i class="at pg lost/g) || []).length, an.actual.pingsPerdidos.length);
+  assert.ok(!/falta|tl-grid/.test(fig));
+  assert.match(html, /<dt>PING<\/dt><dd>6\/7<\/dd>/);
   // eje cada 5 s
   assert.deepEqual([...fig.matchAll(/>(\d+) s<\/span>/g)].map(m => +m[1]).slice(0, 3), [0, 5, 10]);
   // horas exactas, tolerancia e INIT/STOP en Detalles

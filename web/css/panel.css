@@ -25,6 +25,8 @@
   --seg-ink:   light-dark(#f5f5f7, #ececf0);   /* texto dentro del tramo */
   --sigue:     light-dark(#6e6e73, #4a4a50);   /* tramo gris de la línea de tiempo */
   --sigue-ink: light-dark(#ffffff, #f5f5f7);
+  --pg:        light-dark(#d2d2d7, #8e8e93);   /* diente de PING recibido */
+  --pg-lost:   light-dark(#a3120b, #ff6b5e);   /* PING perdido */
   --seg-2:     light-dark(#aeaeb2, #5f5f65);   /* barra secundaria (Ajuste del PD) */
   --knob:      light-dark(#ffffff, #3d3d42);   /* opción activa del interruptor */
   --topbar:    light-dark(rgb(255 255 255 / .82), rgb(0 0 0 / .78));
@@ -187,12 +189,9 @@ button { font: inherit; color: inherit; }
 .chrono-pd { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--ink-2); }
 
 /* Línea de tiempo (--dur lo pone vistas.js): etiquetas, barra, PING y eje */
-.tl-in { display: grid; grid-template-rows: auto auto 34px 22px; min-width: 300px; }
-.tl-tr { position: relative; z-index: 1; }
-.tl-grid { grid-row: 1 / -1; grid-column: 1; position: relative; pointer-events: none; }
-.tl-grid i { position: absolute; top: 0; bottom: 22px; width: 1px; background: var(--grid); }
-.tl-in > .tl-tr { grid-column: 1; }
-.lbls { grid-row: 1; } .bar { grid-row: 2; } .pings { grid-row: 3; } .ax { grid-row: 4; }
+.tl-in { display: grid; grid-template-rows: auto auto 22px; min-width: 300px; }
+.tl-tr { position: relative; }
+.lbls { grid-row: 1; } .barra { grid-row: 2; } .ax { grid-row: 3; margin-top: 6px; }
 
 /* «1,7 s sin línea» encima de cada tramo rojo, en una o dos alturas */
 .lbls { height: 28px; }
@@ -215,31 +214,28 @@ button { font: inherit; color: inherit; }
   .off-lbl.m-end { transform: translateX(-100%); }
 }
 
-.bar { height: 88px; border-radius: 10px; overflow: hidden; background: var(--track); }
+.bar { position: relative; height: 88px; border-radius: 10px; overflow: hidden; background: var(--track); }
 .bar .sp + .sp { border-left: 2px solid var(--bg); }
 .s-on {
   background: var(--sigue); color: var(--sigue-ink);
-  display: flex; align-items: flex-end; padding: 0 0 12px 14px;
+  display: flex; align-items: center; padding: 0 0 0 14px;
   white-space: nowrap; overflow: hidden;
 }
 .s-on .num { font-size: 16px; font-weight: 500; }
 .s-off { background: var(--accent); }
 .s-stop {
   background: repeating-linear-gradient(135deg, var(--track) 0 6px, var(--line) 6px 8px);
-  display: flex; align-items: flex-end; padding: 0 0 12px 14px; font-size: 12px; color: var(--ink-2); overflow: hidden;
+  display: flex; align-items: center; padding: 0 0 0 14px; font-size: 12px; color: var(--ink-2); overflow: hidden;
 }
 
-/* PING: punto pequeño; el perdido, círculo rojo hueco con «falta» debajo */
-.pg { top: 10px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ink-2); }
-.pg.lost {
-  top: 7px; width: 12px; height: 12px; margin-left: -6px; background: var(--bg);
-  border: 2px solid var(--accent); display: flex; justify-content: center;
-}
-.pg.lost span { position: absolute; top: 12px; font-size: 11px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
-.pg.lost.start span { left: -2px; }
-.pg.lost.end span { right: -2px; }
+/* PING: dientes que suben desde el borde inferior de la barra (encima de los tramos) */
+.pings { position: absolute; inset: 0; pointer-events: none; border-radius: 10px; overflow: hidden; }
+.pg { bottom: 0; width: 2px; height: 10px; margin-left: -1px; background: var(--pg); pointer-events: auto; }
+.pg.lost { width: 4px; height: 22px; margin-left: -2px; background: var(--pg-lost); }
+.pg.start { margin-left: 0; }
+.pg.end { margin-left: -2px; }
+.pg.lost.end { margin-left: -4px; }
 
-.ax { border-top: 1px solid var(--line); }
 .ax span { position: absolute; top: 5px; transform: translateX(-50%); font: 11px var(--mono); color: var(--ink-2); white-space: nowrap; }
 .ax span.start { transform: none; }
 .ax span.end { transform: translateX(-100%); }
@@ -255,7 +251,8 @@ button { font: inherit; color: inherit; }
 .sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
 .sw.on { background: var(--sigue); }
 .sw.off { background: var(--accent); }
-.sw.lost { width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; }
+.sw.pg { width: 2px; height: 10px; border-radius: 0; background: var(--pg); }
+.sw.pg.lost { width: 4px; height: 14px; background: var(--pg-lost); }
 
 @media (max-width: 1020px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
@@ -268,7 +265,7 @@ button { font: inherit; color: inherit; }
 @media (max-width: 640px) {
   .bar { height: 72px; }
   .off-lbl { font-size: 12px; }
-  .s-on { padding: 0 0 10px 8px; }
+  .s-on { padding: 0 0 0 8px; }
   .s-on .num { font-size: 13px; }
   .chrono { grid-template-columns: minmax(0, 1fr); }
   .chrono .chrono-pd { margin-top: 20px; }
