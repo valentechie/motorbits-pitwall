@@ -51,11 +51,14 @@
   </section>
 
   <!-- Historial: cada vuelta con su botón Guardar (Issue en GitHub; lo hace el puente, el token no llega aquí) -->
-  <section class="sec band" id="historial-in" aria-labelledby="h-hist"></section>
+  <section class="sec" id="historial-in" aria-labelledby="h-hist"></section>
+
+  <!-- Ajuste del PD y Mensajes: dos columnas en escritorio (≥ 900 px), apiladas en móvil -->
+  <div class="par"><div class="wrap par-in">
 
   <!-- Ajuste del PD. El formulario es fijo (no se repinta) para no perder el foco al escribir. -->
   <section class="sec" aria-labelledby="h-pd">
-    <div class="wrap">
+    <div>
       <div id="pd-cabecera"></div>
       <form class="pd-form" id="pd-form" novalidate>
         <div class="pd-in">
@@ -70,9 +73,11 @@
   </section>
 
   <!-- Mensajes (plegados) y avisos (solo si hay) -->
-  <section class="sec band" aria-labelledby="h-msgs">
-    <div class="wrap" id="mensajes-in"></div>
+  <section class="sec" aria-labelledby="h-msgs">
+    <div id="mensajes-in"></div>
   </section>
+
+  </div></div>
 </main>
 
 <footer class="site">

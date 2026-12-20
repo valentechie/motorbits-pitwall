@@ -48,8 +48,9 @@ export function datos(msg) {
 
 export function conexion(conn, an, ahora) {
   let titulo;
+  const ok = conn.puente && conn.mqtt === 'conectado';
   if (!conn.puente) titulo = 'Sin conexión con el puente';
-  else if (conn.mqtt === 'conectado') titulo = 'Conectado';
+  else if (ok) titulo = 'Conectado';
   else if (conn.mqtt === 'desconectado') titulo = 'Sin conexión con el broker';
   else titulo = 'Conectando…';
 
@@ -62,7 +63,7 @@ export function conexion(conn, an, ahora) {
   }
   const error = conn.puente && conn.error ? `<span>${esc(conn.error)}</span>` : '';
   // resumen corto; el detalle se abre con clic o tap (se repinta sin cerrarse: data-k)
-  return `<details class="mas" data-k="conn"><summary><strong>${titulo}</strong>` +
+  return `<details class="mas" data-k="conn"><summary><strong${ok ? ' class="ok"' : ''}>${titulo}</strong>` +
     (hace ? `<span class="hace">· ${hace}</span>` : '') + `</summary><div class="mas-in">` +
     (conn.broker ? `<span>broker ${num(esc(conn.broker))}</span>` : '') +
     (conn.topic ? `<span>topic ${num(esc(conn.topic))}</span>` : '') +
@@ -340,10 +341,8 @@ export function mensajes(an) {
       </li>`).join('')}</ol>`;
 
   // mensajes: plegados; el resumen dice si hay inválidos aunque esté cerrado
-  let tabla;
-  if (an.total === 0) {
-    tabla = '<p class="empty">Todavía no ha llegado ningún mensaje.</p>';
-  } else {
+  let tabla = '';
+  if (an.total > 0) {
     const malos = an.invalidos ? ` · <b>${plural(an.invalidos, 'inválido', 'inválidos')}</b>` : '';
     tabla = `<details class="mas log-mas" data-k="msgs"><summary>Ver ${plural(an.total, 'mensaje', 'mensajes')}${malos}</summary>
       <div class="log-in"><table class="log">
@@ -353,8 +352,9 @@ export function mensajes(an) {
     </details>`;
   }
 
+  const vacio = an.total === 0 ? '<p class="empty">Todavía no ha llegado ningún mensaje.</p>' : '';
   return `
-    <div class="sec-head"><h2 class="titulo" id="h-msgs">Mensajes</h2></div>
+    <div class="sec-head"><div><h2 class="titulo" id="h-msgs">Mensajes</h2>${vacio}</div></div>
     ${avisos}${tabla}`;
 }
 
@@ -448,8 +448,8 @@ export function historial(vueltas, ahora, github = null, ui = { guardando: null,
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
 
   if (!vueltas.length) {
-    return `<div class="wrap"><div class="sec-head"><h2 class="titulo" id="h-hist">Historial</h2></div>
-      <p class="empty">Todavía no hay vueltas.</p></div>`;
+    return `<div class="wrap"><div class="sec-head"><div><h2 class="titulo" id="h-hist">Historial</h2>
+      <p class="empty">Todavía no hay vueltas.</p></div></div></div>`;
   }
 
   // «4 vueltas hoy y 3 del 17 de diciembre»
@@ -558,13 +558,14 @@ export function ajustePD(g, ahora) {
   const criterio = `<details class="mas pd-mas" data-k="pd-criterio"><summary>Criterio</summary><div class="mas-in"><ul>
       <li>Gana el menor tiempo medio entre las combinaciones con al menos 2 vueltas completas; si empatan, menos pérdidas medias.</li>
       <li>Cumplen el criterio ${g.cumplen} de ${plural(g.combos.length, 'combinación', 'combinaciones')}.</li>
+      <li>Mejor y Media: tiempo de vuelta; Media y Pérdidas, sobre vueltas completas.</li>
       <li>Incompleta: vuelta sin END_LAP. Cuenta en Vueltas e Incompletas, no en las medias.</li>
     </ul></div></details>`;
 
   const cuerpo = `${notas}
     <div class="pd-scroll"><table class="pd-table">
-      <thead><tr><th scope="col">Combinación</th><th scope="col">Vueltas</th><th scope="col">Mejor tiempo</th><th scope="col">Tiempo medio</th>
-        <th scope="col">Pérdidas medias</th><th scope="col">Incompletas</th></tr></thead>
+      <thead><tr><th scope="col">Combinación</th><th scope="col">Vueltas</th><th scope="col">Mejor</th><th scope="col">Media</th>
+        <th scope="col"><abbr title="Pérdidas medias">Pérdidas</abbr></th><th scope="col">Incompletas</th></tr></thead>
       <tbody>${filasTabla}</tbody>
     </table></div>
     ${criterio}${grafica}`;

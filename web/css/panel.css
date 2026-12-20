@@ -15,7 +15,7 @@
   --bg:        light-dark(#ffffff, #000000);
   --bg-alt:    light-dark(#f5f5f7, #0b0b0d);
   --card:      light-dark(#ffffff, #141416);
-  --card-line: light-dark(transparent, #26262a);
+  --card-line: light-dark(#e5e5ea, #26262a);  /* las tarjetas ya no van sobre una banda gris */
   --ink:       light-dark(#1d1d1f, #f5f5f7);
   --ink-2:     light-dark(#6e6e73, #a1a1a6);
   --line:      light-dark(#d2d2d7, #2c2c30);
@@ -31,6 +31,13 @@
   --accent-ink:  light-dark(color-mix(in oklab, var(--accent) 80%, #000), color-mix(in oklab, var(--accent) 72%, #fff));
   --accent-soft: light-dark(color-mix(in oklab, var(--accent) 40%, #fff), color-mix(in oklab, var(--accent) 72%, #000));
   --accent-wash: color-mix(in oklab, var(--accent) 7%, transparent);
+
+  /* Acento rosa sutil, solo de interfaz (la telemetría sigue en --accent).
+     Contraste AA en los dos temas: texto rosa sobre el fondo y texto sobre el botón. */
+  --rosa:           light-dark(#c2255c, #f783ac);
+  --rosa-fondo:     light-dark(#fff0f6, #2a0f1a);
+  --rosa-boton:     light-dark(#d6336c, #f06595);
+  --rosa-boton-ink: light-dark(#ffffff, #1f0710);
 
   --radius: 18px;
   --radius-s: 12px;
@@ -73,11 +80,21 @@ button { font: inherit; color: inherit; }
   color: var(--ink);
 }
 
-.sec { padding-block: clamp(48px, 7vw, 96px); }
-.band { background: var(--bg-alt); }
+/* Un solo fondo; las secciones se separan con una línea fina */
+.sec { padding-block: clamp(24px, 3.5vw, 48px); border-top: 1px solid var(--line); }
 .sec-head {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-  gap: 16px 48px; margin-bottom: clamp(28px, 4vw, 52px);
+  gap: 8px 24px; margin-bottom: clamp(14px, 2vw, 26px);
+}
+
+/* Ajuste del PD y Mensajes: lado a lado desde 900 px, apilados en móvil */
+.par { border-top: 1px solid var(--line); }
+.par-in { display: grid; grid-template-columns: minmax(0, 1fr); }
+.par-in > .sec:first-child { border-top: 0; }
+@media (min-width: 900px) {
+  .par-in { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(28px, 3.5vw, 48px); }
+  .par-in > .sec { border-top: 0; }
+  .par-in > .sec + .sec { border-left: 1px solid var(--line); padding-left: clamp(28px, 3.5vw, 48px); }
 }
 .sec-head .titulo { flex: 1 1 auto; }
 .sec-meta { font-size: 13px; color: var(--ink-2); }
@@ -101,6 +118,7 @@ button { font: inherit; color: inherit; }
 .brand { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
 .conn { font-size: 12px; color: var(--ink-2); margin-right: auto; }
 .conn strong { color: var(--ink); font-weight: 600; font-size: 13px; }
+.conn strong.ok { color: var(--rosa); }
 .conn .hace { margin-left: 6px; }
 .conn .num { color: var(--ink); }
 .conn .mas-in { gap: 2px 20px; }
@@ -133,7 +151,7 @@ button { font: inherit; color: inherit; }
 /* =====================================================================
    2. Vuelta actual: línea de tiempo, cronómetro y fila de datos
    ===================================================================== */
-.hero { padding-block: clamp(32px, 4vw, 56px) clamp(48px, 7vw, 96px); }
+.hero { padding-block: clamp(16px, 2vw, 28px) clamp(24px, 3.5vw, 48px); }
 .hero h1 { font-size: clamp(28px, 3.4vw, 40px); }
 .hero-meta { margin-top: 8px; font-size: 15px; color: var(--ink-2); }
 .hero-meta .num { color: var(--ink); }
@@ -142,7 +160,7 @@ button { font: inherit; color: inherit; }
 /* Fila compacta de la vuelta */
 .fila {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 24px;
-  margin-top: clamp(28px, 3.4vw, 44px); padding-top: 20px; border-top: 1px solid var(--line);
+  margin-top: clamp(14px, 1.7vw, 22px); padding-top: 16px; border-top: 1px solid var(--line);
 }
 .fila dt { font-size: 12px; color: var(--ink-2); }
 .fila dd { margin-top: 4px; font: 500 clamp(20px, 2vw, 26px) var(--mono); letter-spacing: -.03em; }
@@ -152,7 +170,7 @@ button { font: inherit; color: inherit; }
 
 .stage {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(28px, 3.4vw, 56px); margin-top: clamp(36px, 5vw, 64px); align-items: start;
+  gap: clamp(28px, 3.4vw, 56px); margin-top: clamp(18px, 2.5vw, 32px); align-items: start;
 }
 
 /* Cronómetro */
@@ -306,7 +324,7 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
 /* Estados sin datos (no están en la maqueta) */
-.empty { font-size: 15px; color: var(--ink-2); padding: 18px 0; }
+.empty { margin-top: 2px; font-size: 14px; color: var(--ink-2); }  /* justo bajo el título */
 .chrono-val.none { font-size: clamp(34px, 3vw, 44px); color: var(--ink-2); letter-spacing: -.03em; }
 .hero .live {
   display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px;
@@ -373,7 +391,7 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 /* Casillas Kp / Kd (en la maqueta, en el cronómetro) */
 .pd-form { margin-bottom: clamp(28px, 4vw, 44px); }
 .pd-in { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)) auto; justify-content: start; gap: 10px; align-items: center; }
-.pd-in .btn-s { min-height: 48px; padding: 0 24px; }
+.pd-in .btn-s { min-height: 48px; padding: 0 24px; background: var(--rosa-boton); color: var(--rosa-boton-ink); }
 @media (max-width: 600px) { .pd-in { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; } .pd-in .btn-s { grid-column: 1 / -1; } }
 .pd-in label {
   display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; cursor: text;
@@ -416,8 +434,9 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 
 /* Tabla por combinación */
 .pd-scroll { overflow-x: auto; }
-.pd-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
-.pd-table th, .pd-table td { padding: 14px 0 14px 20px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
+.pd-table { width: 100%; min-width: 440px; border-collapse: collapse; font-size: 13px; }
+.pd-table abbr { text-decoration: none; }
+.pd-table th, .pd-table td { padding: 12px 0 12px 12px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; white-space: nowrap; }
 .pd-table th:first-child { padding-left: 0; text-align: left; }
 .pd-table thead th { font-size: 11px; font-weight: 500; color: var(--ink-2); padding-block: 10px 8px; }
 .pd-table td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -425,9 +444,9 @@ footer.site .wrap { display: flex; flex-wrap: wrap; justify-content: space-betwe
 .pd-table tbody th small { display: block; margin-top: 3px; font: 400 12px var(--font); color: var(--ink-2); }
 
 .pd-table td.hi { color: var(--accent-ink); font-weight: 600; }
-.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); background: var(--bg-alt); }
-.pd-table tr.best th { box-shadow: inset 3px 0 0 var(--ink); padding-left: 12px; }
-.tag-best { display: inline-block; margin-left: 8px; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 2px 8px; font: 600 11px var(--font); vertical-align: 1px; }
+.pd-table tr.best th, .pd-table tr.best td { font-weight: 600; color: var(--ink); background: var(--rosa-fondo); }
+.pd-table tr.best th { box-shadow: inset 3px 0 0 var(--rosa); padding-left: 12px; }
+.tag-best { display: inline-block; margin-left: 8px; background: var(--rosa-boton); color: var(--rosa-boton-ink); border-radius: 999px; padding: 2px 8px; font: 600 11px var(--font); vertical-align: 1px; }
 @media (max-width: 600px) {
   .pc { grid-template-columns: 112px minmax(0, 1fr) 76px; }
   .pc-grid { left: 112px; right: 76px; }
