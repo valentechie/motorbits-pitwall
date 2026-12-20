@@ -11,7 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 import puente
 from pitwall import github
 
-TOKEN = "github_pat_SECRETO_de_prueba_123"
+TOKEN = "github_pat_FALSO_PARA_TESTS_no_es_real"
 T0 = 1797702124786
 
 
