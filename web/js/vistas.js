@@ -64,17 +64,20 @@ export function conexion(conn, an, ahora) {
   else if (conn.mqtt === 'desconectado') titulo = 'Sin conexión con el broker';
   else titulo = 'Conectando…';
 
+  let hace = '';
   let ultimo = '<span>sin mensajes todavía</span>';
   if (an.ultimo) {
     const s = Math.max(0, Math.round((ahora - an.ultimo.recibido_en) / 1000));
-    const hace = s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.floor(s / 60)} min` : '';
-    ultimo = `<span>último mensaje ${num(hora(an.ultimo.recibido_en, false))}${hace ? ' · ' + hace : ''}</span>`;
+    hace = s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.floor(s / 60)} min` : '';
+    ultimo = `<span>último mensaje ${num(hora(an.ultimo.recibido_en, false))}</span>`;
   }
   const error = conn.puente && conn.error ? `<span>${esc(conn.error)}</span>` : '';
-  return `<strong>${titulo}</strong>` +
+  // resumen corto; el detalle se abre con clic o tap (se repinta sin cerrarse: data-k)
+  return `<details class="mas" data-k="conn"><summary><strong>${titulo}</strong>` +
+    (hace ? `<span class="hace">· ${hace}</span>` : '') + `</summary><div class="mas-in">` +
     (conn.broker ? `<span>broker ${num(esc(conn.broker))}</span>` : '') +
     (conn.topic ? `<span>topic ${num(esc(conn.topic))}</span>` : '') +
-    ultimo + error;
+    ultimo + error + '</div></details>';
 }
 
 // ---------------------------------------------------------------- protagonista

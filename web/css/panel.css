@@ -101,17 +101,32 @@ button { font: inherit; color: inherit; }
 }
 .top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; min-height: 52px; padding-block: 8px; }
 .brand { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
-.conn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; font-size: 12px; color: var(--ink-2); margin-right: auto; }
+.conn { font-size: 12px; color: var(--ink-2); margin-right: auto; }
 .conn strong { color: var(--ink); font-weight: 600; font-size: 13px; }
+.conn .hace { margin-left: 6px; }
 .conn .num { color: var(--ink); }
+.conn .mas-in { gap: 2px 20px; }
 
-.theme { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--track); }
-.theme button {
-  border: 0; background: transparent; color: var(--ink); cursor: pointer;
-  font-size: 12px; font-weight: 500; min-height: 32px; padding: 0 14px; border-radius: 999px;
+.theme {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer;
 }
-.theme button[aria-pressed="true"] { background: var(--knob); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
-@media (pointer: coarse) { .theme button { min-height: 40px; } }
+.theme:hover { background: var(--track); }
+@media (pointer: coarse) { .theme { width: 44px; height: 44px; } }
+
+/* Desplegable «más»: lo secundario se abre con clic o tap (la web se abre en el móvil por QR) */
+.mas > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; }
+.mas > summary::-webkit-details-marker { display: none; }
+.mas > summary::after {
+  content: ""; width: 6px; height: 6px; margin-left: 8px; flex: none;
+  border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2);
+  transform: translateY(-2px) rotate(45deg); transition: transform .15s;
+}
+.mas[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.mas > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.mas-in { display: flex; flex-wrap: wrap; align-items: baseline; padding: 2px 0 6px; }
+@media (pointer: coarse) { .mas > summary { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .mas > summary::after { transition: none; } }
 @media (max-width: 1100px) {
   .brand { margin-right: auto; }
   .conn { order: 3; flex-basis: 100%; margin-right: 0; padding-bottom: 2px; }

@@ -7,13 +7,14 @@ import * as vistas from './vistas.js';
 // ---------------------------------------------------------------- tema (igual que la maqueta)
 
 const root = document.documentElement;
-const botones = document.querySelectorAll('[data-set-theme]');
-const pintarTema = () => botones.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.setTheme === root.dataset.theme)));
-botones.forEach(b => b.addEventListener('click', () => {
-  root.dataset.theme = b.dataset.setTheme;
-  try { localStorage.setItem('pitwall-theme', b.dataset.setTheme); } catch (e) { /* modo privado */ }
+const botonTema = document.getElementById('tema');
+const pintarTema = () => botonTema.setAttribute('aria-label',
+  root.dataset.theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+botonTema.addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('pitwall-theme', root.dataset.theme); } catch (e) { /* modo privado */ }
   pintarTema();
-}));
+});
 pintarTema();
 
 // ---------------------------------------------------------------- estado
@@ -43,10 +44,13 @@ const el = {
 };
 
 // Solo se toca el DOM si el HTML cambia: así no se pierde la selección ni el scroll de la tabla
+// Repinta solo si cambia. Los desplegables <details data-k> siguen abiertos tras repintar.
 function poner(nodo, html) {
   if (nodo._html !== html) {
+    const abiertos = new Set([...nodo.querySelectorAll('details[data-k][open]')].map(d => d.dataset.k));
     nodo.innerHTML = html;
     nodo._html = html;
+    for (const d of nodo.querySelectorAll('details[data-k]')) if (abiertos.has(d.dataset.k)) d.open = true;
   }
 }
 
