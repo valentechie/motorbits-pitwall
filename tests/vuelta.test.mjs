@@ -212,8 +212,18 @@ test('vistas: el contenido del payload se escapa', () => {
   assert.ok(!conn.includes('<b>x</b>') && !conn.includes('<i>'));
 });
 
-test('vistas: el texto del schema usa el nombre nuevo', () => {
-  assert.ok(vistas.mensajes(analizar([], T0)).includes('schema/messages.schema.json'));
+test('mensajes: plegados por defecto, inválidos en el resumen, avisos solo si hay', () => {
+  const vacio = vistas.mensajes(analizar([], T0));
+  assert.match(vacio, /Todavía no ha llegado ningún mensaje/);
+  assert.doesNotMatch(vacio, /Avisos|<details/);
+
+  const an = analizar([ok(0, 'START_LAP'), malo(100, 'x', ['no es JSON'])], T0 + 1000);
+  const html = vistas.mensajes(an);
+  assert.match(html, /<details class="mas log-mas" data-k="msgs"><summary>Ver 2 mensajes · <b>1 inválido<\/b><\/summary>/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.match(html, /<tr class="bad">.*inválido/s);
+  assert.doesNotMatch(html, /schema\/messages|team_name "MotorBits"/);
+  assert.equal(/<h3 class="sub-h">Avisos<\/h3>/.test(html), an.avisos.length > 0);
 });
 
 test('vistas: empate con la mejor vuelta', () => {

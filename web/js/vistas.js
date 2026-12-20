@@ -290,22 +290,21 @@ export function protagonista(an, ahora) {
 
 // ---------------------------------------------------------------- mensajes y avisos
 
+// Una columna de tiempo: +t dentro de una vuelta (la hora de su START_LAP va en la
+// cabecera del bloque) o la hora, fuera de vuelta.
 function filaSobre(s, v) {
-  const h = hora(s.recibido_en);
-  const r = v ? fmt(v.t(s.recibido_en)) : '—';
+  const t = v ? fmt(v.t(s.recibido_en)) : hora(s.recibido_en);
   if (s.valido) {
-    return `<tr><td class="h">${h}</td><td class="r">${r}</td><td class="a">${esc(s.msg.action)}</td>` +
-      `<td class="d">${esc(datos(s.msg))}</td><td class="s">válido</td></tr>`;
+    return `<tr><td class="r">${t}</td><td class="a">${esc(s.msg.action)}</td><td class="d">${esc(datos(s.msg))}</td></tr>`;
   }
   const accion = s.msg && typeof s.msg.action === 'string' ? s.msg.action : '—';
   const raw = s.raw.length > 200 ? s.raw.slice(0, 200) + '…' : s.raw;
-  return `<tr class="bad"><td class="h">${h}</td><td class="r">${r}</td><td class="a">${esc(accion)}</td>` +
-    `<td class="d">${esc(raw)}</td><td class="s">inválido<span class="err">${esc(s.errores.join('; '))}</span></td></tr>`;
+  return `<tr class="bad"><td class="r">${t}</td><td class="a">${esc(accion)}<span class="bad-tag">inválido</span></td>` +
+    `<td class="d">${esc(raw)}<span class="err">${esc(s.errores.join('; '))}</span></td></tr>`;
 }
 
 function filaPingPerdido(v, p) {
-  return `<tr class="gap"><td class="h">≈${hora(v.aPared(p.t)).slice(0, 10)}</td>` +
-    `<td class="r">≈${fmt(p.t, 1)}</td><td class="a">PING</td><td class="d">no recibido</td><td class="s">—</td></tr>`;
+  return `<tr class="gap"><td class="r">≈${fmt(p.t, 1)}</td><td class="a">PING</td><td class="d">no recibido</td></tr>`;
 }
 
 export function mensajes(an) {
@@ -329,43 +328,34 @@ export function mensajes(an) {
     items.sort((a, c) => c.t - a.t);
     items = items.slice(0, MAX_FILAS - filas);
     filas += items.length;
-    cuerpos.push(`<tbody><tr class="grp"><th colspan="5" scope="colgroup">${cabecera}</th></tr>${items.map(i => i.html).join('')}</tbody>`);
+    cuerpos.push(`<tbody><tr class="grp"><th colspan="3" scope="colgroup">${cabecera}</th></tr>${items.map(i => i.html).join('')}</tbody>`);
   }
 
-  const validos = an.total - an.invalidos;
-  const tabla = an.total === 0 ? '<p class="empty">Todavía no ha llegado ningún mensaje.</p>' : `
-    <table class="log">
-      <thead><tr><th scope="col">Hora</th><th scope="col">+t (s)</th><th scope="col">Acción</th><th scope="col">Datos</th><th scope="col">Schema</th></tr></thead>
-      ${cuerpos.join('')}
-    </table>
-    <p class="log-foot">Los válidos llevan siempre ${num('team_name "MotorBits"')} e ${num('id "12"')}; se omiten en la columna Datos.` +
-    (filas >= MAX_FILAS ? ` Se muestran los ${MAX_FILAS} más recientes.` : '') + '</p>';
-
-  const altos = an.avisos.filter(a => a.nivel === 'alta').length;
-  const medios = an.avisos.length - altos;
-  const avisos = an.avisos.length === 0 ? '<p class="empty">Sin avisos.</p>' : `<ol class="alerts">${
+  // avisos: solo si hay alguno
+  const avisos = an.avisos.length === 0 ? '' : `<h3 class="sub-h">Avisos</h3><ol class="alerts">${
     an.avisos.slice(0, MAX_AVISOS).map(a => `
       <li${a.nivel === 'alta' ? ' class="al-hi"' : ''}>
         <div class="al-meta"><span class="sev">${a.nivel === 'alta' ? 'Alta' : 'Media'}</span><span class="num">${hora(a.hora)}</span></div>
         <p><b>${esc(a.titulo)}</b> ${esc(a.texto)}</p>
       </li>`).join('')}</ol>`;
 
-  const invalidos = an.invalidos === 1 ? '1 no pasa el schema' : `${an.invalidos} no pasan el schema`;
+  // mensajes: plegados; el resumen dice si hay inválidos aunque esté cerrado
+  let tabla;
+  if (an.total === 0) {
+    tabla = '<p class="empty">Todavía no ha llegado ningún mensaje.</p>';
+  } else {
+    const malos = an.invalidos ? ` · <b>${plural(an.invalidos, 'inválido', 'inválidos')}</b>` : '';
+    tabla = `<details class="mas log-mas" data-k="msgs"><summary>Ver ${plural(an.total, 'mensaje', 'mensajes')}${malos}</summary>
+      <div class="log-in"><table class="log">
+        <thead><tr><th scope="col">Tiempo</th><th scope="col">Acción</th><th scope="col">Datos</th></tr></thead>
+        ${cuerpos.join('')}
+      </table>${filas >= MAX_FILAS ? `<p class="log-foot">Se muestran los ${MAX_FILAS} más recientes.</p>` : ''}</div>
+    </details>`;
+  }
+
   return `
-    <div class="sec-head">
-      <h2 class="duo" id="h-msgs"><b>Mensajes y avisos.</b> ${plural(an.total, 'recibido', 'recibidos')}, ${invalidos}.</h2>
-      <p class="sec-meta">Validados contra ${num('schema/messages.schema.json')}</p>
-    </div>
-    <div class="comms">
-      <div>
-        <div class="col-head"><h3>Mensajes recibidos</h3><p>${num(validos)} válidos · ${num(an.invalidos)} inválidos</p></div>
-        ${tabla}
-      </div>
-      <div>
-        <div class="col-head"><h3>Avisos</h3><p>${num(altos)} ${altos === 1 ? 'alto' : 'altos'} · ${num(medios)} ${medios === 1 ? 'medio' : 'medios'}</p></div>
-        ${avisos}
-      </div>
-    </div>`;
+    <div class="sec-head"><h2 class="titulo" id="h-msgs">Mensajes</h2></div>
+    ${avisos}${tabla}`;
 }
 
 // ---------------------------------------------------------------- historial (5a)
