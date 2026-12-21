@@ -1,59 +1,53 @@
 # MotorBits pitwall
 
-> Panel de telemetría en directo para el coche sigue-líneas MotorBits
+> Panel de telemetría para [MotorBits](https://github.com/valentechie/MotorBits), nuestro coche sigue-líneas
 
-![captura del panel](docs/panel.png)
+Lo creamos porque necesitábamos guardar los datos de cada vuelta y saber con qué KP y KD la habíamos hecho. El panel recibe los mensajes MQTT del coche, muestra la vuelta en directo y la guarda en un historial.
 
-## Funciones
+> [!NOTE]
+> Funciona solo en local: hay que ejecutarlo en el ordenador y abrirlo en `http://localhost:8000`.
 
-- Validación con JSON Schema
-- Línea de tiempo de la vuelta
-- Historial y comparador de Kp/Kd
-- Guardar vuelta en GitHub (Issues)
-- Panel en vivo de solo lectura en GitHub Pages (opcional)
+![Vuelta e historial](docs/panel.png)
+*Última vuelta e historial de las pruebas en el circuito (21 de diciembre)*
+
+![Ajuste del PD y mensajes](docs/ajuste.png)
+*KP y KD asociados a cada vuelta, y avisos cuando falta un mensaje*
 
 ## Instalación y uso
 
 ```bash
-# 1. Clonar el repositorio
 git clone https://github.com/valentechie/motorbits-pitwall.git
 cd motorbits-pitwall
-
-# 2. Crear el entorno virtual e instalar dependencias
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env    # rellenar MQTT_HOST, MQTT_PORT y MQTT_TOPIC
+python puente.py        # abrir http://localhost:8000
+```
 
-# 3. Instalar y arrancar Mosquitto (para pruebas en local)
-sudo apt install mosquitto mosquitto-clients
+Para probarlo sin el coche hace falta Mosquitto en local (`sudo apt install mosquitto`) y estos valores en `.env`:
 
-# 4. Abre http://localhost:8000 en el navegador y arrancar el panel
-python puente.py
+```bash
+MQTT_HOST=localhost
+MQTT_PORT=1883
+MQTT_TOPIC=/SETR/2026/12/
+```
 
-# 5. Simular una vuelta (en otra terminal)
+Después, en otra terminal:
+
+```bash
 source .venv/bin/activate
 python simulador.py --velocidad 4
 ```
 
-## Panel en vivo en GitHub Pages
+## Guardar vueltas en GitHub
 
-https://valentechie.github.io/motorbits-pitwall/ es el mismo panel en solo lectura
-(sin PD ni Issues). El navegador no puede hablar con el broker del curso, así que
-el puente reenvía lo que ve a un broker público con WebSocket+TLS y la página
-escucha ahí. Para activarlo, en `.env`:
+Con el botón **Guardar**, el resumen de una vuelta se publica como Issue en GitHub. Para ello usamos un token personal con permiso solo para los Issues de este repositorio, que se configura en `.env`:
 
-```bash
-RELAY_HOST=broker.hivemq.com
-RELAY_TOPIC=motorbits/pitwall/26964da6ddcb138b   # el mismo TOPIC que web/js/envivo.js
-```
+    GITHUB_TOKEN=tu_token
+    GITHUB_REPO=valentechie/motorbits-pitwall
 
-El directo solo funciona mientras el puente está encendido. Si no, la página
-enseña la última foto como «Sin conexión con el puente». Cualquiera que conozca
-el topic puede leerlo, y también publicar en él: el panel descarta lo que no
-tiene la forma de un sobre del puente. Para cambiar de topic, genera uno con
-`python -c "import secrets; print(secrets.token_hex(8))"` y cámbialo en los dos
-sitios.
+El token se queda en local y no se sube al repositorio. Es opcional, sin él, el botón aparece desactivado y el resto del panel funciona igual.
 
 ## Uso de IA
 
-El código de esta herramienta de apoyo lo generó **Claude Code** (los commits llevan la firma `Co-Authored-By: Claude`). **Nosotras definimos la idea, el diseño y las reglas, revisamos el plan de cada fase y lo probamos con Mosquitto y el simulador.**
+El código de esta herramienta lo generó **Claude Code** siguiendo nuestras guías e instrucciones. Nosotras definimos la idea, el diseño y las reglas, revisamos el plan de cada fase y lo probamos con el simulador y con el coche.
